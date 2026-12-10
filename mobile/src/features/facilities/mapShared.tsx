@@ -1,8 +1,8 @@
-import { Ionicons } from '@expo/vector-icons';
-import type { LngLat } from '@maplibre/maplibre-react-native';
-import { StyleSheet, Text, TurboModuleRegistry } from 'react-native';
+import type { LngLat, StyleSpecification } from '@maplibre/maplibre-react-native';
+import { useEffect, useState } from 'react';
+import { StyleSheet, Text, TurboModuleRegistry, View } from 'react-native';
 
-import { colors, fontSize, radius, spacing } from '@/components/ui';
+import { colors, FacilityIcon, fontSize, radius, spacing } from '@/components/ui';
 
 type MapLibreModule = typeof import('@maplibre/maplibre-react-native');
 
@@ -21,14 +21,94 @@ function loadMapLibre(): MapLibreModule | null {
 
 export const MapLibre = loadMapLibre();
 
-/** Darmowy styl mapy OpenFreeMap (OpenStreetMap), bez klucza API. */
-export const MAP_STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty';
-
 /** Środek Lublina — start mapy, gdy brak zgody na lokalizację. */
 export const LUBLIN_CENTER: LngLat = [22.5684, 51.2465];
 
-export function FacilityPin({ selected = false }: { selected?: boolean }) {
-  return <Ionicons name="location" size={selected ? 44 : 34} color={selected ? colors.danger : colors.primary} />;
+// ---------- Szary styl mapy ----------
+
+/** Darmowy styl OpenFreeMap (OpenStreetMap), bez klucza API. Przemalowujemy go na szarości. */
+const POSITRON_URL = 'https://tiles.openfreemap.org/styles/positron';
+
+// Kolory rysunku mapy (jak w demo CodeCamp) — część grafiki mapy, nie motywu; reszta z theme.ts.
+const MAP_WATER = '#D3D3D3';
+const MAP_ROAD_CASING = '#D9D9D9';
+
+/** Warstwa stylu w postaci, którą przemalowujemy (pola, których nie ruszamy, przechodzą bez zmian). */
+type StyleLayer = {
+  id: string;
+  type: string;
+  'source-layer'?: string;
+  paint?: Record<string, unknown>;
+  layout?: Record<string, unknown>;
+};
+
+function recolorLayer(layer: StyleLayer): StyleLayer | null {
+  const source = layer['source-layer'] ?? '';
+  const paint = { ...layer.paint };
+
+  if (layer.type === 'background') paint['background-color'] = colors.mapBg;
+  else if (layer.type === 'symbol') {
+    // Bez kolorowych ikon (tarcze dróg, lotniska) — zostają tylko szare podpisy.
+    if (layer.layout?.['icon-image'] !== undefined) return null;
+    paint['text-color'] = colors.textMuted;
+    paint['text-halo-color'] = colors.white;
+  } else if (source === 'water') paint['fill-color'] = MAP_WATER;
+  else if (source === 'waterway') paint['line-color'] = MAP_WATER;
+  else if (source === 'building') {
+    paint['fill-color'] = colors.border;
+    paint['fill-outline-color'] = colors.border;
+  } else if (source === 'park' || source === 'landcover') paint['fill-color'] = colors.grayBadge;
+  else if (source === 'landuse') paint['fill-color'] = colors.mapBg;
+  else if (source === 'transportation' || source === 'aeroway') {
+    const key = layer.type === 'fill' ? 'fill-color' : 'line-color';
+    if (layer.id.includes('casing')) paint[key] = MAP_ROAD_CASING;
+    else if (layer.id.startsWith('railway')) paint[key] = colors.borderStrong;
+    else paint[key] = colors.white;
+  }
+
+  return { ...layer, paint };
+}
+
+let grayStyle: Promise<StyleSpecification | string> | null = null;
+
+/** Pobiera positron raz na sesję i przemalowuje go; przy błędzie — oryginalny positron. */
+function loadGrayStyle(): Promise<StyleSpecification | string> {
+  grayStyle ??= fetch(POSITRON_URL)
+    .then((response) => response.json() as Promise<StyleSpecification>)
+    .then((style) => {
+      const layers = (style.layers as StyleLayer[]).map(recolorLayer).filter((layer) => layer !== null);
+      return { ...style, layers } as StyleSpecification;
+    })
+    .catch(() => POSITRON_URL);
+  return grayStyle;
+}
+
+/** Styl mapy albo `null`, dopóki się ładuje. */
+export function useGrayMapStyle(): StyleSpecification | string | null {
+  const [style, setStyle] = useState<StyleSpecification | string | null>(null);
+  useEffect(() => {
+    let active = true;
+    loadGrayStyle().then((loaded) => active && setStyle(loaded));
+    return () => {
+      active = false;
+    };
+  }, []);
+  return style;
+}
+
+// ---------- Elementy na mapie ----------
+
+/** Pinezka: 40 px biała z zieloną ramką i ikoną 22; wybrana 54 px zielona z ikoną 32. */
+export function FacilityPin({ type, selected = false }: { type: string; selected?: boolean }) {
+  return (
+    <View style={[styles.pin, selected ? styles.pinSelected : styles.pinIdle]}>
+      <FacilityIcon type={type} size={selected ? 32 : 22} />
+    </View>
+  );
+}
+
+export function MapAttribution() {
+  return <Text style={styles.attribution}>© OpenStreetMap · OpenFreeMap</Text>;
 }
 
 export function MapUnavailableNote() {
@@ -36,11 +116,23 @@ export function MapUnavailableNote() {
 }
 
 const styles = StyleSheet.create({
+  pin: {
+    borderRadius: radius.round,
+    borderWidth: 3,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: colors.dark,
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 3,
+  },
+  pinIdle: { width: 40, height: 40, backgroundColor: colors.white, borderColor: colors.green },
+  pinSelected: { width: 54, height: 54, backgroundColor: colors.green, borderColor: colors.white },
+  attribution: { fontSize: fontSize.xs, color: colors.textMuted },
   note: {
     backgroundColor: colors.surface,
     borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
     padding: spacing.md,
     fontSize: fontSize.sm,
     color: colors.textMuted,
