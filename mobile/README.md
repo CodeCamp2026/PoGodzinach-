@@ -1,13 +1,13 @@
 # Aplikacja mobilna — Sport po dzwonku
 
-Expo SDK 58 + React Native + TypeScript + expo-router. Mieszkańcy: mapa, rezerwacje, QR/NFC. Operator wejścia: skaner QR/NFC.
+Expo SDK 58 + React Native + TypeScript + expo-router. Mieszkańcy: mapa, rezerwacje, kod QR. Operator wejścia: skaner QR.
 
-Pełna wersja (mapa MapLibre, odczyt NFC przez operatora) wymaga dev builda. W Expo Go działa wszystko poza mapą i NFC. Mieszkaniec wchodzi kodem QR (udostępnianie NFC z telefonu mieszkańca — react-native-hce — usunięte, bo nie buduje się z Gradle 9).
+Mapa (MapLibre) wymaga dev builda. W Expo Go działa wszystko poza mapą (zamiast niej komunikat; lista obiektów działa). Wejście na obiekt wyłącznie kodem QR.
 
 ## Wymagania
 
 - Node.js 20+ i npm
-- Telefon z Androidem (NFC wymaga fizycznego urządzenia)
+- Telefon z Androidem lub iPhone (skaner QR wymaga aparatu)
 - Konto Expo (build w chmurze EAS) — Android Studio nie jest potrzebne
 
 ## Instalacja
@@ -68,7 +68,7 @@ Po zmianie `.env` zrestartuj `npx expo start` (z opcją `-c`, żeby wyczyścić 
 
 ## Expo Go (bez builda — najprostsze)
 
-Działa na Androidzie i iPhonie z aplikacją **Expo Go** ze sklepu (wersja dla SDK 58). Mapa (MapLibre) i NFC to moduły natywne spoza Expo Go — w Expo Go te funkcje są wyłączone (komunikat zamiast mapy/NFC), reszta aplikacji działa: logowanie, lista obiektów, rezerwacje, kod QR, skaner QR operatora.
+Działa na Androidzie i iPhonie z aplikacją **Expo Go** ze sklepu (wersja dla SDK 58). Mapa (MapLibre) to moduł natywny spoza Expo Go — w Expo Go zamiast mapy jest komunikat, reszta aplikacji działa: logowanie, lista i szczegóły obiektów, rezerwacje, kod QR, skaner QR operatora.
 
 1. Laptop i telefon w tej samej sieci Wi-Fi, `mobile/.env` ustawiony.
 2. Na laptopie:
@@ -80,7 +80,7 @@ Działa na Androidzie i iPhonie z aplikacją **Expo Go** ze sklepu (wersja dla S
 
 ## iPhone przez Xcode (plan B, darmowe konto Apple)
 
-Wymaga Maca z Xcode i kabla USB. Na iOS nie ma NFC (darmowe konto nie obsługuje entitlementu NFC), reszta działa — w tym mapa i skaner QR.
+Wymaga Maca z Xcode i kabla USB. Działa cała aplikacja, w tym mapa i skaner QR.
 
 1. Na Macu, w `mobile/`:
    ```bash
@@ -114,7 +114,7 @@ src/auth/             kontekst sesji (token w expo-secure-store)
 src/components/ui/    Button, Screen, Loading, ErrorMessage, EmptyState, TextField, theme
 src/features/         logika i komponenty poszczególnych funkcji
 src/mocks/            tymczasowe dane (// MOCK) — usuwane przed demo
-plugins/              lokalne config pluginy (http do lokalnego backendu, wyłączenie NFC na iOS)
+plugins/              lokalny config plugin (http do lokalnego backendu na Androidzie)
 ```
 
 Importy z `src` przez alias `@/`, np. `import { api } from '@/api/client'`.
