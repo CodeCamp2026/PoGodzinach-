@@ -55,7 +55,6 @@
           "nfcPermission": "Aplikacja używa NFC do przekazania kodu wejścia na obiekt."
         }
       ],
-      "./plugins/withHce",
       "./plugins/withCleartextTraffic",
       "expo-font"
     ],
