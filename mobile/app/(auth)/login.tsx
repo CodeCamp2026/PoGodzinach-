@@ -1,10 +1,10 @@
-import { Link, router } from 'expo-router';
+import { router } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, Text } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { useAuth } from '@/auth/AuthProvider';
 import { isValidEmail } from '@/auth/validation';
-import { Button, ErrorMessage, Screen, TextField, colors, errorMessage, fontSize } from '@/components/ui';
+import { BrandLogo, Button, ErrorMessage, Screen, TextField, colors, errorMessage, fontSize, spacing } from '@/components/ui';
 
 export default function LoginScreen() {
   const { login } = useAuth();
@@ -34,38 +34,50 @@ export default function LoginScreen() {
   }
 
   return (
-    <Screen scroll>
-      <Text style={styles.title}>Sport po dzwonku</Text>
-      <Text style={styles.subtitle}>Zaloguj się, aby rezerwować szkolne obiekty sportowe.</Text>
-      <TextField
-        label="E-mail"
-        value={email}
-        onChangeText={setEmail}
-        error={fieldErrors.email}
-        autoCapitalize="none"
-        autoComplete="email"
-        keyboardType="email-address"
-      />
-      <TextField
-        label="Hasło"
-        value={password}
-        onChangeText={setPassword}
-        error={fieldErrors.password}
-        secureTextEntry
-        autoComplete="password"
-        onSubmitEditing={handleSubmit}
-      />
-      {error && <ErrorMessage message={error} />}
-      <Button title="Zaloguj się" onPress={handleSubmit} loading={submitting} />
-      <Link href="/register" style={styles.link}>
-        Nie masz konta? Zarejestruj się
-      </Link>
+    <Screen scroll edges={['top', 'bottom', 'left', 'right']} contentStyle={styles.content}>
+      <View style={styles.hero}>
+        <BrandLogo />
+        <Text style={styles.title} accessibilityRole="header">
+          Sport po dzwonku
+        </Text>
+        <Text style={styles.subtitle}>Szkolne boiska, hale i baseny po lekcjach. Rezerwacja za 0,00 zł.</Text>
+      </View>
+
+      <View style={styles.form}>
+        <TextField
+          label="E-mail"
+          value={email}
+          onChangeText={setEmail}
+          error={fieldErrors.email}
+          autoCapitalize="none"
+          autoComplete="email"
+          keyboardType="email-address"
+        />
+        <TextField
+          label="Hasło"
+          value={password}
+          onChangeText={setPassword}
+          error={fieldErrors.password}
+          secureTextEntry
+          autoComplete="password"
+          onSubmitEditing={handleSubmit}
+        />
+        {error && <ErrorMessage message={error} />}
+        <Button title="Zaloguj się" onPress={handleSubmit} loading={submitting} style={styles.submit} />
+        <Button title="Załóż konto" variant="secondary" onPress={() => router.push('/register')} />
+      </View>
+
+      <Text style={styles.footer}>Dyrektorzy szkół i MOSiR logują się w panelu webowym.</Text>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  title: { fontSize: fontSize.xl, fontWeight: '700', color: colors.text },
-  subtitle: { fontSize: fontSize.md, color: colors.textMuted },
-  link: { color: colors.primary, fontSize: fontSize.md, textAlign: 'center', paddingVertical: 8 },
+  content: { flexGrow: 1, paddingHorizontal: spacing.lg, paddingTop: 72, paddingBottom: spacing.lg, gap: 28 },
+  hero: { alignItems: 'center', gap: 14 },
+  title: { fontSize: fontSize.hero, fontWeight: '800', letterSpacing: -0.5, color: colors.textMuted, textAlign: 'center' },
+  subtitle: { fontSize: fontSize.body, lineHeight: 22, color: colors.textMuted, textAlign: 'center', maxWidth: 290 },
+  form: { gap: 10 },
+  submit: { marginTop: spacing.sm },
+  footer: { marginTop: 'auto', fontSize: fontSize.sm, lineHeight: 19, color: colors.textMuted, textAlign: 'center' },
 });

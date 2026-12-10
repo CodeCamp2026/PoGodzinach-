@@ -1,4 +1,5 @@
 export { Badge } from './Badge';
+export { BrandLogo } from './BrandLogo';
 export { Button } from './Button';
 export { Chip } from './Chip';
 export { FacilityIcon, facilityIconKind, type FacilityIconKind } from './FacilityIcon';
