@@ -5,8 +5,10 @@ import QRCode from 'react-native-qrcode-svg';
 
 import { getReservation, issueAccessToken } from '@/api/reservations';
 import type { AccessTokenResponse, Reservation } from '@/api/types';
-import { Button, ErrorMessage, Loading, Screen, colors, errorMessage, fontSize, radius, spacing } from '@/components/ui';
+import { Badge, Button, ErrorMessage, Loading, Screen, colors, errorMessage, fontSize, radius, spacing } from '@/components/ui';
 import { formatRange, formatTime } from '@/features/reservations/format';
+
+const QR_SIZE = 260; // wg mobile/design/README.md (KodQR)
 
 export default function AccessQrScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -41,7 +43,7 @@ export default function AccessQrScreen() {
   const credential = token?.credential ?? null;
 
   return (
-    <Screen scroll>
+    <Screen scroll contentStyle={styles.content}>
       <Stack.Screen options={{ title: 'Kod wejścia' }} />
       {loading ? (
         <Loading text="Generowanie kodu…" />
@@ -49,31 +51,42 @@ export default function AccessQrScreen() {
         <ErrorMessage message={error ?? 'Nie udało się wygenerować kodu.'} onRetry={load} />
       ) : (
         <>
-          <Text style={styles.name}>{reservation.facilityName ?? 'Obiekt sportowy'}</Text>
-          <Text style={styles.time}>{formatRange(reservation.startsAt, reservation.endsAt)}</Text>
-          <View style={styles.qrBox}>
-            <QRCode value={credential} size={260} />
+          <View style={styles.heading}>
+            <Text style={styles.name}>{reservation.facilityName ?? 'Obiekt sportowy'}</Text>
+            <Text style={styles.time}>{formatRange(reservation.startsAt, reservation.endsAt)}</Text>
           </View>
-          <Text style={styles.info}>Pokaż ten kod operatorowi przy wejściu i wyjściu.</Text>
-          <Text style={styles.validity}>Kod ważny do {formatTime(token.validUntil)}</Text>
+          <View style={styles.qrBox} accessible accessibilityRole="image" accessibilityLabel="Kod QR wejścia">
+            <QRCode value={credential} size={QR_SIZE} color={colors.text} backgroundColor={colors.bg} />
+          </View>
+          <Text style={styles.info}>Pokaż ten kod operatorowi przy wejściu i wyjściu</Text>
+          <View>
+            <Badge label={`Kod ważny do ${formatTime(token.validUntil)}`} />
+          </View>
         </>
       )}
-      <Button title="Odśwież kod" variant="secondary" onPress={load} disabled={loading} />
+      <Button title="Odśwież kod" variant="secondary" onPress={load} disabled={loading} style={styles.refresh} />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  name: { fontSize: fontSize.xl, fontWeight: '700', color: colors.text, textAlign: 'center' },
-  time: { fontSize: fontSize.md, color: colors.text, textAlign: 'center' },
-  qrBox: {
-    alignSelf: 'center',
-    padding: spacing.md,
-    backgroundColor: '#FFFFFF',
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
+  content: {
+    flexGrow: 1,
+    alignItems: 'center',
+    gap: spacing.md + spacing.xs,
+    paddingTop: spacing.lg + spacing.xs,
+    paddingHorizontal: spacing.lg,
   },
-  info: { fontSize: fontSize.lg, fontWeight: '600', color: colors.text, textAlign: 'center' },
-  validity: { fontSize: fontSize.sm, color: colors.textMuted, textAlign: 'center' },
+  heading: { gap: spacing.xs, alignItems: 'center' },
+  name: { fontSize: fontSize.title, fontWeight: '700', color: colors.text, textAlign: 'center' },
+  time: { fontSize: fontSize.body, color: colors.textMuted, textAlign: 'center' },
+  qrBox: {
+    padding: spacing.md + spacing.xs,
+    backgroundColor: colors.bg,
+    borderRadius: radius.tile,
+    borderWidth: 2,
+    borderColor: colors.green,
+  },
+  info: { fontSize: fontSize.md, fontWeight: '600', color: colors.text, textAlign: 'center' },
+  refresh: { marginTop: 'auto', alignSelf: 'stretch' },
 });
