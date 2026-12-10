@@ -3,17 +3,18 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Facility } from '@/api/types';
 import { colors, FacilityIcon, fontSize, radius, spacing } from '@/components/ui';
 
-import { FACILITY_TYPE_LABELS } from './typeLabels';
+import { facilityTypeLabel } from './typeLabels';
 
 type Props = {
   facility: Facility;
   onPress: () => void;
 };
 
-/** „Typ · adres” — nazwy szkoły nie ma w kontrakcie API. */
+/** „Typ · szkoła” (jak w projekcie); bez nazwy szkoły — „Typ · adres”. */
 export function facilityPlace(facility: Facility): string {
-  const type = FACILITY_TYPE_LABELS[facility.type];
-  return facility.address ? `${type} · ${facility.address}` : type;
+  const type = facilityTypeLabel(facility.type);
+  const place = facility.schoolName || facility.address;
+  return place ? `${type} · ${place}` : type;
 }
 
 /** Karta na liście: kafelek ikony, nazwa, „typ · adres”. */

@@ -1,4 +1,4 @@
-import type { CameraRef } from '@maplibre/maplibre-react-native';
+import type { CameraRef, InitialViewState } from '@maplibre/maplibre-react-native';
 import * as Location from 'expo-location';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -23,7 +23,7 @@ import {
 import { FacilityCard, facilityPlace } from '@/features/facilities/FacilityCard';
 import {
   FacilityPin,
-  LUBLIN_CENTER,
+  initialMapView,
   MapAttribution,
   MapLibre,
   MapUnavailableNote,
@@ -101,14 +101,20 @@ function FacilityMap({ type, setType, facilities, loading, error, retry }: ViewP
   const cameraRef = useRef<CameraRef>(null);
   const [selected, setSelected] = useState<Facility | null>(null);
   const [hasLocation, setHasLocation] = useState(false);
+  // Kadr ustalany raz, po pierwszym pobraniu obiektów — wszystkie pinezki widoczne od startu.
+  const [initialView, setInitialView] = useState<InitialViewState | null>(null);
+
+  useEffect(() => {
+    if (!loading && !initialView) setInitialView(initialMapView(facilities));
+  }, [loading, facilities, initialView]);
 
   // Po zmianie filtra wybrany obiekt może zniknąć z mapy.
   useEffect(() => {
     setSelected((current) => (current && facilities.some((f) => f.id === current.id) ? current : null));
   }, [facilities]);
 
-  // Lokalizacja jest opcjonalna: brak zgody → mapa zostaje na Lublinie.
-  // Komunikat pokazujemy tylko po naciśnięciu „moja okolica”.
+  // Lokalizacja jest opcjonalna. Przy starcie tylko kropka użytkownika (kadr zostaje na obiektach),
+  // „moja okolica” przesuwa mapę. Komunikat o braku zgody — tylko po naciśnięciu przycisku.
   const locate = useCallback(async (userAction: boolean) => {
     try {
       const { granted } = await Location.requestForegroundPermissionsAsync();
@@ -117,8 +123,8 @@ function FacilityMap({ type, setType, facilities, loading, error, retry }: ViewP
         return;
       }
       setHasLocation(true);
-      const lastKnown = userAction ? null : await Location.getLastKnownPositionAsync();
-      const position = lastKnown ?? (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }));
+      if (!userAction) return;
+      const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
       cameraRef.current?.easeTo({ center: [position.coords.longitude, position.coords.latitude], zoom: 14, duration: 800 });
     } catch {
       if (userAction) Alert.alert('Nie udało się ustalić lokalizacji', 'Spróbuj ponownie za chwilę.');
@@ -134,9 +140,9 @@ function FacilityMap({ type, setType, facilities, loading, error, retry }: ViewP
 
   return (
     <View style={styles.container}>
-      {mapStyle ? (
+      {mapStyle && initialView ? (
         <Map style={styles.map} mapStyle={mapStyle} attribution={false} logo={false} compass={false}>
-          <Camera ref={cameraRef} initialViewState={{ center: LUBLIN_CENTER, zoom: 12 }} />
+          <Camera ref={cameraRef} initialViewState={initialView} />
           {hasLocation && <UserLocation />}
           {facilities.map((facility) => {
             const lngLat = facilityLngLat(facility);
@@ -163,7 +169,7 @@ function FacilityMap({ type, setType, facilities, loading, error, retry }: ViewP
         <TypeFilterChips value={type} onChange={setType} />
       </View>
 
-      {(loading || !mapStyle) && (
+      {(loading || !mapStyle || !initialView) && (
         <View style={styles.overlay} pointerEvents="none">
           <Loading text="Ładowanie mapy…" />
         </View>

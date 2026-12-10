@@ -19,6 +19,11 @@ export const FACILITY_TYPE_FILTER_LABELS: Record<FacilityType, string> = {
 
 export const FACILITY_TYPES = Object.keys(FACILITY_TYPE_LABELS) as FacilityType[];
 
+/** Etykieta typu; nieznany typ z backendu → „Inne”. */
+export function facilityTypeLabel(type: string): string {
+  return FACILITY_TYPE_LABELS[type as FacilityType] ?? FACILITY_TYPE_LABELS.OTHER;
+}
+
 /** „1 obiekt”, „2 obiekty”, „5 obiektów”. */
 export function facilitiesCount(count: number): string {
   const lastTwo = count % 100;

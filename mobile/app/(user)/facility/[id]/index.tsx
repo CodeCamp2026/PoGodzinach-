@@ -19,7 +19,7 @@ import {
   spacing,
 } from '@/components/ui';
 import { FacilityPin, MapLibre, MapUnavailableNote, facilityLngLat, useGrayMapStyle } from '@/features/facilities/mapShared';
-import { FACILITY_TYPE_LABELS } from '@/features/facilities/typeLabels';
+import { facilityTypeLabel } from '@/features/facilities/typeLabels';
 
 export default function FacilityDetailsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -54,27 +54,34 @@ export default function FacilityDetailsScreen() {
         <>
           {MapLibre ? <MiniMap facility={facility} /> : <MapUnavailableNote />}
 
-          <Text style={styles.name}>{facility.name}</Text>
+          <View style={styles.title}>
+            <Text style={styles.name}>{facility.name}</Text>
+            {facility.schoolName ? <Text style={styles.school}>{facility.schoolName}</Text> : null}
+          </View>
 
           <View style={styles.badges}>
             <Badge
               tone="gray"
-              label={FACILITY_TYPE_LABELS[facility.type]}
+              label={facilityTypeLabel(facility.type)}
               icon={<FacilityIcon type={facility.type} size={20} />}
             />
-            {facility.capacity !== null && <Badge tone="gray" label={`do ${facility.capacity} osób`} />}
+            {facility.capacity != null && facility.capacity > 0 ? (
+              <Badge tone="gray" label={`do ${facility.capacity} osób`} />
+            ) : null}
             <Badge label="0,00 zł" />
           </View>
 
-          {facility.description && <Text style={styles.description}>{facility.description}</Text>}
+          {facility.description ? <Text style={styles.description}>{facility.description}</Text> : null}
 
-          <View style={styles.info}>
-            <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke={colors.textMuted} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
-              <Path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z" />
-              <Circle cx="12" cy="10" r="2.4" />
-            </Svg>
-            <Text style={styles.infoText}>{facility.address ?? 'Adres szkoły'}</Text>
-          </View>
+          {facility.address ? (
+            <View style={styles.info}>
+              <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke={colors.textMuted} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+                <Path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z" />
+                <Circle cx="12" cy="10" r="2.4" />
+              </Svg>
+              <Text style={styles.infoText}>{facility.address}</Text>
+            </View>
+          ) : null}
 
           <Button
             title="Zarezerwuj termin"
@@ -130,6 +137,8 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   map: { flex: 1 },
+  title: { gap: 6 },
+  school: { fontSize: fontSize.body, color: colors.textMuted },
   name: { fontSize: fontSize.xl, fontWeight: '700', letterSpacing: -0.5, color: colors.text },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   description: { fontSize: fontSize.body, lineHeight: 22, color: colors.text },
