@@ -176,6 +176,23 @@ export type CheckInResponse = {
   reason?: string;
 };
 
+/** Wpis z GET /access/my-history — próba wejścia/wyjścia zalogowanego użytkownika. */
+export type AccessEvent = {
+  id: Uuid;
+  facilityId: Uuid;
+  facilityName: string;
+  reservationId?: Uuid | null;
+  direction: AccessDirection;
+  method: string;
+  result: 'GRANTED' | 'DENIED';
+  reason?: string | null;
+  createdAt: IsoDateTime;
+};
+
+export type AccessEventList = {
+  items: AccessEvent[];
+};
+
 /** /access/verify jest w aplikacji używany tylko dla NFC. */
 export type AccessMethod = 'NFC';
 
