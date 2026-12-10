@@ -36,3 +36,30 @@ data class AvailabilityResponse(
     val slots: List<AvailabilitySlotResponse>,
     val busy: List<BusyWindowResponse>
 )
+
+// B-026: zapis przedziałów dostępności/niedostępności.
+
+@Serializable
+data class AvailabilitySlotRequest(
+    val startsAt: String,
+    val endsAt: String,
+    val status: String? = null,
+    val note: String? = null
+)
+
+@Serializable
+data class AvailabilitySlotsRequest(
+    val slots: List<AvailabilitySlotRequest>
+)
+
+@Serializable
+data class UnavailabilityRequest(
+    val startsAt: String,
+    val endsAt: String,
+    val note: String? = null
+)
+
+@Serializable
+data class AvailabilityWriteResponse(
+    val slots: List<AvailabilitySlotResponse>
+)
