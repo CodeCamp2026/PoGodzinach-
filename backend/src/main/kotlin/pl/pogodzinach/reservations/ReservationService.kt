@@ -1,5 +1,6 @@
 package pl.pogodzinach.reservations
 
+import pl.pogodzinach.users.User
 import java.util.UUID
 
 class ReservationService(private val reservationRepository: ReservationRepository) {
@@ -25,5 +26,25 @@ class ReservationService(private val reservationRepository: ReservationRepositor
             createdBy = userId
         )
         return reservationRepository.create(reservation)
+    }
+
+    fun findById(id: UUID): Reservation? = reservationRepository.findById(id)
+
+    fun canManage(user: User, reservation: Reservation): Boolean {
+        if (reservation.userId != null && reservation.userId == user.id) return true
+        if (user.systemRole == "MOSIR_ADMIN") return true
+        if (user.systemRole == "SCHOOL_DIRECTOR") {
+            return reservationRepository.isDirectorOfFacility(user.id!!, reservation.facilityId)
+        }
+        return false
+    }
+
+    fun cancelReservation(reservation: Reservation): Reservation {
+        if (reservation.status == ReservationStatus.CANCELLED) return reservation
+        if (reservation.status != ReservationStatus.CONFIRMED) {
+            throw IllegalStateException("Anulować można tylko potwierdzoną rezerwację")
+        }
+        return reservationRepository.cancel(reservation.id!!)
+            ?: throw IllegalStateException("Rezerwacja nie istnieje")
     }
 }

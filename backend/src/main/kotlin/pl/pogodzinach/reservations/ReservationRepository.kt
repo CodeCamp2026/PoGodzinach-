@@ -51,6 +51,41 @@ class ReservationRepository(private val dataSource: DataSource) {
         }
     }
 
+    fun cancel(id: UUID): Reservation? {
+        val conn = dataSource.connection
+        try {
+            val ps = conn.prepareStatement(
+                "UPDATE reservations SET status = 'CANCELLED', updated_at = NOW() " +
+                    "WHERE id = ? RETURNING $COLUMNS"
+            )
+            ps.setObject(1, id)
+            val rs = ps.executeQuery()
+            return if (rs.next()) mapRow(rs) else null
+        } finally {
+            conn.close()
+        }
+    }
+
+    /**
+     * Dyrektor może zarządzać rezerwacjami tylko w obrębie swojej placówki.
+     */
+    fun isDirectorOfFacility(userId: UUID, facilityId: UUID): Boolean {
+        val conn = dataSource.connection
+        try {
+            val ps = conn.prepareStatement(
+                "SELECT 1 FROM facilities f " +
+                    "JOIN school_memberships m ON m.school_id = f.school_id " +
+                    "WHERE f.id = ? AND m.user_id = ? AND m.role = 'DIRECTOR' LIMIT 1"
+            )
+            ps.setObject(1, facilityId)
+            ps.setObject(2, userId)
+            val rs = ps.executeQuery()
+            return rs.next()
+        } finally {
+            conn.close()
+        }
+    }
+
     /**
      * Rezerwacja musi mieścić się w przedziałach AVAILABLE i nie może przecinać
      * żadnego przedziału UNAVAILABLE. Brak slotu oznacza domyślnie niedostępność.

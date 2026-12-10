@@ -38,6 +38,42 @@ class ReservationRouter(
                 val created = reservationService.createReservation(userId, request)
                 call.respond(HttpStatusCode.Created, ReservationResponse.from(created))
             }
+
+            post("/{reservationId}/cancel") {
+                val userId = call.sessionUserId(authService)
+                if (userId == null) {
+                    call.respond(HttpStatusCode.Unauthorized, ApiError("UNAUTHORIZED", "Brak sesji lub wygasły token"))
+                    return@post
+                }
+                val user = userRepository.findById(userId)
+                if (user == null) {
+                    call.respond(HttpStatusCode.Unauthorized, ApiError("UNAUTHORIZED", "Użytkownik nie istnieje"))
+                    return@post
+                }
+
+                val reservationId = ReservationValidation.parseUuid(
+                    call.parameters["reservationId"],
+                    "reservationId"
+                )
+                val reservation = reservationService.findById(reservationId)
+                if (reservation == null) {
+                    call.respond(
+                        HttpStatusCode.NotFound,
+                        ApiError("RESERVATION_NOT_FOUND", "Rezerwacja nie znaleziona")
+                    )
+                    return@post
+                }
+                if (!reservationService.canManage(user, reservation)) {
+                    call.respond(
+                        HttpStatusCode.Forbidden,
+                        ApiError("FORBIDDEN", "Brak uprawnień do anulowania tej rezerwacji")
+                    )
+                    return@post
+                }
+
+                val cancelled = reservationService.cancelReservation(reservation)
+                call.respond(HttpStatusCode.OK, ReservationResponse.from(cancelled))
+            }
         }
     }
 }
