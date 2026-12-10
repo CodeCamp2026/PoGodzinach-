@@ -31,9 +31,11 @@ import pl.pogodzinach.facilities.AdminFacilityRouter
 import pl.pogodzinach.facilities.FacilityCatalogRepository
 import pl.pogodzinach.facilities.FacilityCatalogRouter
 import pl.pogodzinach.facilities.FacilityRepository
+import pl.pogodzinach.facilities.SchoolFacilityRouter
 import pl.pogodzinach.reservations.ReservationRepository
 import pl.pogodzinach.reservations.ReservationRouter
 import pl.pogodzinach.reservations.ReservationService
+import pl.pogodzinach.reservations.SchoolReservationRouter
 import pl.pogodzinach.schools.AdminSchoolRouter
 import pl.pogodzinach.schools.SchoolMemberRouter
 import pl.pogodzinach.schools.SchoolMembershipRepository
@@ -41,6 +43,9 @@ import pl.pogodzinach.schools.SchoolRepository
 import pl.pogodzinach.schools.SchoolService
 import pl.pogodzinach.series.ReservationSeriesRouter
 import pl.pogodzinach.series.ReservationSeriesService
+import pl.pogodzinach.stats.StatsRepository
+import pl.pogodzinach.stats.StatsRouter
+import pl.pogodzinach.stats.StatsService
 import pl.pogodzinach.users.UserRepository
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -64,7 +69,11 @@ fun Application.module() {
         allowMethod(HttpMethod.Head)
     }
     install(ContentNegotiation) {
-        json(Json { ignoreUnknownKeys = true })
+        json(Json {
+            ignoreUnknownKeys = true
+            // Domyślne wartości (np. code/message w odpowiedzi konfliktów serii) też muszą trafić do JSON-a.
+            encodeDefaults = true
+        })
     }
     installErrorHandler()
 
@@ -85,6 +94,7 @@ fun Application.module() {
     val schoolService = SchoolService(schoolRepository, userRepository, membershipRepository, authService)
     val adminSchoolRouter = AdminSchoolRouter(authRouter, schoolRepository, schoolService)
     val adminFacilityRouter = AdminFacilityRouter(authRouter, schoolRepository, facilityRepository)
+    val schoolFacilityRouter = SchoolFacilityRouter(authService, userRepository, membershipRepository, facilityRepository)
     val directorActivationRouter = DirectorActivationRouter(schoolService)
 
     // B-021: operator wejścia
@@ -108,10 +118,17 @@ fun Application.module() {
     val accessTokenService = AccessTokenService(AccessTokenRepository(dataSource), eventRepository = accessEventRepository)
 
     // B-030–B-037: rezerwacje
-    val reservationService = ReservationService(ReservationRepository(dataSource)) {
+    val reservationRepository = ReservationRepository(dataSource)
+    val reservationService = ReservationService(reservationRepository) {
         accessTokenService.invalidateForReservation(it)
     }
     val reservationRouter = ReservationRouter(authService, userRepository, reservationService)
+    val schoolReservationRouter = SchoolReservationRouter(
+        authService,
+        userRepository,
+        membershipRepository,
+        reservationRepository
+    )
 
     // B-050–B-055: QR/NFC
     val accessChallengeRepository = AccessChallengeRepository(dataSource)
@@ -149,15 +166,27 @@ fun Application.module() {
         userRepository
     )
 
+    // N-001: statystyki wykorzystania (MOSiR i placówka)
+    val statsRouter = StatsRouter(
+        authRouter,
+        authService,
+        userRepository,
+        membershipRepository,
+        StatsService(facilityRepository, schoolRepository, StatsRepository(dataSource))
+    )
+
     routing {
         with(authRouter) { authRoutes() }
         with(directorActivationRouter) { directorActivationRoutes() }
         with(adminSchoolRouter) { adminSchoolRoutes() }
         with(adminFacilityRouter) { adminFacilityRoutes() }
+        with(schoolFacilityRouter) { schoolFacilityRoutes() }
         with(schoolMemberRouter) { schoolMemberRoutes() }
         with(facilityCatalogRouter) { facilityCatalogRoutes() }
         with(availabilityRouter) { availabilityRoutes() }
         with(reservationRouter) { reservationRoutes() }
+        with(schoolReservationRouter) { schoolReservationRoutes() }
+        with(statsRouter) { statsRoutes() }
         with(accessRouter) { accessRoutes() }
         with(reservationSeriesRouter) { companyReservationSeriesRoutes() }
         get("/health") {

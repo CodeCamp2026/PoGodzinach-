@@ -135,8 +135,18 @@ export interface UsageStats {
   facilities: FacilityUsage[];
 }
 
-export interface CompanySeries extends CompanySeriesInput {
+// Seria zwracana przez backend: nazwy firmy i obiektu są dołączone do odpowiedzi.
+export interface CompanySeries {
   id: string;
-  facilityName: string;
+  companyId: string;
+  companyName: string | null;
+  facilityId: string;
+  facilityName: string | null;
+  weekday: number;
+  startsAtLocal: string;
+  endsAtLocal: string;
+  validFrom: string;
+  validUntil: string;
+  participantsCount: number | null;
   status: 'ACTIVE' | 'CANCELLED';
 }

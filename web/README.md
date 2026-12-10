@@ -15,22 +15,28 @@ npm test           # testy jednostkowe (vitest)
 npm run build      # typecheck + build produkcyjny do dist/
 ```
 
-### Dane testowe (mock) a prawdziwe API
+### Backend i dane demo
 
-Domyślnie panel działa na atrapie API w pamięci przeglądarki (`src/api/mock.ts`) — nie trzeba backendu.
-Dane wracają do stanu początkowego po odświeżeniu strony.
+Panel zawsze korzysta z prawdziwego API. Żądania `/api/...` serwer deweloperski przekazuje do backendu
+pod `http://localhost:8080` (inny adres: `VITE_API_PROXY_TARGET`). Najprościej uruchomić bazę i backend
+z katalogu głównego:
 
-Konta testowe (hasło `demo1234`, są też przyciski na ekranie logowania):
+```bash
+docker compose up -d postgres backend
+```
+
+Migracja `V14__seed_demo_data.sql` zakłada konta demo i przykładowe dane (szkoły, obiekty, dostępność,
+rezerwacje, serie firmowe). Hasło wszystkich kont: `demo1234`.
 
 | Email | Rola |
 |---|---|
 | `mosir@demo.pl` | MOSiR |
-| `dyrektor@demo.pl` | Dyrektor (Szkoła Podstawowa nr 10) |
+| `dyrektor@demo.pl` | Dyrektor (Szkoła Podstawowa nr 1) |
+| `dyrektor2@demo.pl` | Dyrektor (Liceum Ogólnokształcące nr 2) |
 | `operator@demo.pl` | Operator wejścia — nie ma panelu web, logowanie kończy się komunikatem |
-| `anna@demo.pl` | Mieszkaniec — można go dodać jako operatora |
+| `mieszkaniec@demo.pl`, `mieszkaniec2@demo.pl` | Mieszkańcy — można ich dodać jako operatorów |
 
-Prawdziwe API: uruchom z `VITE_USE_MOCKS=false`. Żądania `/api/...` serwer deweloperski przekazuje
-wtedy do backendu pod `http://localhost:8080` (inny adres: `VITE_API_PROXY_TARGET`).
+Dane demo są liczone względem `current_date` w chwili wykonania migracji.
 
 ## Ekrany
 
@@ -50,7 +56,7 @@ w Nominatim (OpenStreetMap, `src/lib/geocode.ts`) — przy kilku wynikach trzeba
 przeciągnąć albo kliknąć w mapę, żeby poprawić punkt. Format adresu: „ulica numer, miasto” (np. `ul. Narutowicza 4, Lublin`);
 skróty „ul.”/„al.”/„os.” są usuwane z zapytania (Nominatim ich nie rozumie), wyniki z innych miast są odrzucane, a gdy
 OpenStreetMap nie zna numeru budynku, pinezka trafia na samą ulicę. Zapytanie idzie tylko po kliknięciu (zasady Nominatim:
-maks. 1/s), więc wymaga internetu także w trybie mocków.
+maks. 1/s), więc wymaga internetu.
 
 ## Kalendarz i plan lekcji
 
@@ -75,16 +81,15 @@ maks. 1/s), więc wymaga internetu także w trybie mocków.
 
 ## Struktura
 
-- `src/api/endpoints.ts` — wszystkie wywołania API; założenia co do kontraktu oznaczone `ZAŁOŻENIE`.
+- `src/api/endpoints.ts` — wszystkie wywołania API; miejsca wymagające mapowania kontraktu opisane komentarzem.
 - `src/api/client.ts` — klient HTTP (`/api/v1`, token Bearer, błędy `{ code, message }`).
-- `src/api/mock.ts` — atrapa backendu na czas pracy bez API.
 - `src/auth/AuthContext.tsx` — sesja, role, ochrona tras.
 - `src/lib/time.ts` — siatka 30 min, minimum 60 min, strefa Europe/Warsaw (testy: `time.test.ts`).
-- `src/config.ts` — przełącznik mocków i zakres godzin kalendarza (14:00–22:00, T-003).
+- `src/config.ts` — zakres godzin kalendarza (14:00–22:00, T-003).
 
-## Założenia do uzgodnienia z backendem (Osoba 1)
+## Kontrakt backendu
 
-1. `POST /auth/login` zwraca `{ accessToken }`, wysyłany potem jako `Authorization: Bearer` (T-002).
+1. `POST /auth/login` zwraca `{ token, user }`; panel wysyła `token` jako `Authorization: Bearer` (T-002).
 2. `GET /auth/me` zwraca `schoolId` dyrektora/operatora.
 3. `POST /admin/schools/{id}/activation-token` zwraca `{ activationToken, expiresAt }`.
 4. `GET /facilities/{id}/availability?from=&to=` zwraca `{ slots: [...] }`.
@@ -92,5 +97,5 @@ maks. 1/s), więc wymaga internetu także w trybie mocków.
    (w ARCHITECTURE.md jest samo `{ slots }` — bez zakresu nie da się wyczyścić dnia).
 6. **Brak w ARCHITECTURE.md:** `GET /schools/{id}/reservations?facilityId=&from=&to=` — lista rezerwacji placówki.
 7. `POST /schools/{id}/members` przyjmuje `{ email }` istniejącego konta.
-8. Kolizja serii firmowej: `409 { code: "RESERVATION_CONFLICT", message, conflicts: ["YYYY-MM-DD", ...] }`.
+8. Kolizja serii firmowej: `409 { code: "SERIES_CONFLICTS", message, conflicts: [{ startsAt, endsAt, reason }] }`.
 9. **Brak w ARCHITECTURE.md:** `GET /admin/stats` i `GET /schools/{id}/stats?from=&to=&bucket=day|month` — pulpit (sposób liczenia: `src/lib/usageStats.ts`).

@@ -34,6 +34,39 @@ class SchoolMembershipRepository(private val dataSource: DataSource) {
         }
     }
 
+    /**
+     * Członkowie placówki wraz z danymi konta (do listy operatorów w panelu).
+     */
+    fun findMembersWithUsers(schoolId: UUID): List<SchoolMemberWithUser> {
+        val conn = dataSource.connection
+        try {
+            val ps = conn.prepareStatement(
+                "SELECT m.id, m.school_id, m.user_id, m.role, u.email, u.first_name, u.last_name " +
+                    "FROM school_memberships m JOIN users u ON u.id = m.user_id " +
+                    "WHERE m.school_id = ? ORDER BY m.created_at"
+            )
+            ps.setObject(1, schoolId)
+            val rs = ps.executeQuery()
+            val result = mutableListOf<SchoolMemberWithUser>()
+            while (rs.next()) {
+                result.add(
+                    SchoolMemberWithUser(
+                        id = rs.getObject("id", UUID::class.java),
+                        schoolId = rs.getObject("school_id", UUID::class.java),
+                        userId = rs.getObject("user_id", UUID::class.java),
+                        email = rs.getString("email"),
+                        firstName = rs.getString("first_name"),
+                        lastName = rs.getString("last_name"),
+                        role = rs.getString("role")
+                    )
+                )
+            }
+            return result
+        } finally {
+            conn.close()
+        }
+    }
+
     fun findBySchoolAndUser(schoolId: UUID, userId: UUID): SchoolMembership? {
         val conn = dataSource.connection
         try {

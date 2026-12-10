@@ -54,7 +54,7 @@ class ReservationSeriesService(
                     facilityId = facilityId,
                     createdBy = createdBy,
                     req = req,
-                )
+                ).copy(companyName = req.company.name)
                 insertOccurrences(conn, UUID.fromString(series.id), facilityId, UUID.fromString(company.id), createdBy, req, occurrences)
 
                 conn.commit()

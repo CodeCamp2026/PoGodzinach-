@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { ROLE_LABELS, useAuth } from '../auth/AuthContext';
-import { USE_MOCKS } from '../config';
 
 export function Layout({ title, children }: { title: string; children: ReactNode }) {
   const { user, logout } = useAuth();
@@ -17,7 +16,6 @@ export function Layout({ title, children }: { title: string; children: ReactNode
       <header className="topbar">
         <strong>Sport po dzwonku</strong>
         <span className="topbar-title">{title}</span>
-        {USE_MOCKS && <span className="badge badge-warn">dane testowe</span>}
         <span className="spacer" />
         {user && (
           <span className="muted">

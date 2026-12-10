@@ -61,34 +61,47 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<T>
   const query = cleanQuery(options.query);
 
   if (!API_URL) {
+    console.error(`!! [API] ${method} ${path} - brak EXPO_PUBLIC_API_URL`);
     throw new ApiError('CONFIG_ERROR', 'Brak EXPO_PUBLIC_API_URL w pliku .env.');
   }
 
+  const url = buildUrl(path, query);
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (options.body !== undefined) headers['Content-Type'] = 'application/json';
   const sentToken = authToken;
   if (sentToken) headers.Authorization = `Bearer ${sentToken}`;
 
   // Timeout obejmuje też czytanie treści — wolny tunel potrafi zawiesić odpowiedź w połowie.
+  const startedAt = Date.now();
+  console.log(`| LOG > ${method} ${url}`);
+
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+
   let response: Response;
   let text: string;
   try {
-    response = await fetch(buildUrl(path, query), {
+    response = await fetch(url, {
       method,
       headers,
       body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
       signal: controller.signal,
     });
-    text = response.status === 204 ? '' : await response.text();
-  } catch {
+    text = await response.text();
+  } catch (error) {
+    const ms = Date.now() - startedAt;
+    console.error(`!! ${method} ${url} NETWORK_ERROR (${ms}ms)`);
+    console.error(error);
     throw networkError();
   } finally {
     clearTimeout(timeout);
   }
 
+  const ms = Date.now() - startedAt;
+  console.log(`| LOG < ${method} ${url} ${response.status} (${ms}ms)`);
+
   if (response.status === 401 && sentToken) {
+    console.warn(`! ${method} ${path} -> 401, wygaszanie lokalnej sesji`);
     onUnauthorized?.();
   }
 
@@ -101,20 +114,25 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<T>
     try {
       data = JSON.parse(text);
     } catch {
+      console.warn(`! ${method} ${path} -> odpowiedź nie jest poprawnym JSON`);
       data = null;
     }
   }
 
   if (!response.ok) {
     if (isApiErrorBody(data)) {
+      console.error(`!! ${method} ${url} ${response.status} ${data.code}: ${data.message}`);
       throw new ApiError(data.code, data.message, response.status);
     }
     if (response.status === 401) {
+      console.error(`!! ${method} ${url} 401 UNAUTHORIZED`);
       throw new ApiError('UNAUTHORIZED', 'Sesja wygasła. Zaloguj się ponownie.', 401);
     }
     if (response.status === 403) {
+      console.error(`!! ${method} ${url} 403 FORBIDDEN`);
       throw new ApiError('FORBIDDEN', 'Brak uprawnień.', 403);
     }
+    console.error(`!! ${method} ${url} ${response.status} HTTP_ERROR`);
     throw new ApiError('HTTP_ERROR', `Błąd serwera (${response.status}).`, response.status);
   }
 

@@ -24,9 +24,11 @@ const q = (params: Record<string, string | undefined>) => {
 
 // --- Auth (§8.1) ---
 
-// ZAŁOŻENIE: login zwraca { accessToken } (format sesji/JWT — T-002).
-export const login = (email: string, password: string) =>
-  apiRequest<{ accessToken: string }>('POST', '/auth/login', { email, password });
+// Backend zwraca { token, user }; panel używa tokenu sesji jako Bearer.
+export const login = async (email: string, password: string) => {
+  const response = await apiRequest<{ token: string; user: CurrentUser }>('POST', '/auth/login', { email, password });
+  return { accessToken: response.token };
+};
 
 export const logout = () => apiRequest<void>('POST', '/auth/logout');
 
@@ -51,7 +53,7 @@ export const createSchool = (input: SchoolInput) => apiRequest<School>('POST', '
 export const updateSchool = (id: string, input: SchoolInput) =>
   apiRequest<School>('PATCH', `/admin/schools/${id}`, input);
 
-// ZAŁOŻENIE: odpowiedź { activationToken, expiresAt }.
+// Odpowiedź { activationToken, expiresAt }.
 export const generateActivationToken = (schoolId: string) =>
   apiRequest<ActivationToken>('POST', `/admin/schools/${schoolId}/activation-token`);
 
@@ -72,19 +74,19 @@ export const listSchoolFacilities = (schoolId: string) =>
 
 export const listMembers = (schoolId: string) => apiRequest<Member[]>('GET', `/schools/${schoolId}/members`);
 
-// ZAŁOŻENIE: operatora dodaje się po emailu istniejącego konta; body { email }.
+// Operatora dodaje się po emailu istniejącego konta; body { email }.
 export const addOperator = (schoolId: string, email: string) =>
   apiRequest<Member>('POST', `/schools/${schoolId}/members`, { email });
 
 export const removeMember = (schoolId: string, userId: string) =>
   apiRequest<void>('DELETE', `/schools/${schoolId}/members/${userId}`);
 
-// ZAŁOŻENIE: odpowiedź { slots: [...] } dla zakresu from–to.
+// Odpowiedź { slots, busy } dla zakresu from–to; panel korzysta z samych slotów.
 export const getAvailability = (facilityId: string, from: string, to: string) =>
   apiRequest<{ slots: AvailabilitySlot[] }>('GET', `/facilities/${facilityId}/availability${q({ from, to })}`);
 
-// ZAŁOŻENIE: PUT zastępuje wszystkie przedziały obiektu w zakresie from–to podanymi `slots`.
-// Kontrakt w ARCHITECTURE.md ma tylko { slots } — bez zakresu nie da się wyczyścić całego dnia.
+// PUT zastępuje wszystkie przedziały obiektu w zakresie from–to podanymi `slots`.
+// Samo { slots } nie pozwala wyczyścić całego dnia, dlatego dosyłamy zakres.
 export const saveAvailability = (
   schoolId: string,
   facilityId: string,
@@ -93,18 +95,19 @@ export const saveAvailability = (
 
 // --- Rezerwacje (§8.5) ---
 
-// ZAŁOŻENIE: brak tego endpointu w ARCHITECTURE.md — lista rezerwacji placówki dla dyrektora.
+// Lista rezerwacji placówki dla dyrektora (opcjonalny obiekt i zakres czasu).
 export const listSchoolReservations = (
   schoolId: string,
   params: { facilityId?: string; from?: string; to?: string },
 ) => apiRequest<Reservation[]>('GET', `/schools/${schoolId}/reservations${q(params)}`);
 
-export const cancelReservation = (id: string) => apiRequest<Reservation>('POST', `/reservations/${id}/cancel`);
+export const cancelReservation = (id: string) =>
+  apiRequest<{ id: string; status: string }>('POST', `/reservations/${id}/cancel`);
 
 // --- Statystyki (N-001, nice-to-have) ---
 
-// ZAŁOŻENIE: brak tych endpointów w ARCHITECTURE.md. Daty YYYY-MM-DD (Warszawa), zakres włącznie;
-// sposób liczenia opisuje computeUsageStats w lib/usageStats.ts.
+// Daty YYYY-MM-DD (Warszawa), zakres włącznie; sposób liczenia opisuje computeUsageStats
+// w lib/usageStats.ts (backend liczy tak samo).
 type StatsQuery = { from: string; to: string; bucket: StatsBucket };
 
 export const getAdminStats = ({ from, to, bucket }: StatsQuery) =>
@@ -117,9 +120,18 @@ export const getSchoolStats = (schoolId: string, { from, to, bucket }: StatsQuer
 
 export const listCompanySeries = () => apiRequest<CompanySeries[]>('GET', '/company-reservation-series');
 
-// ZAŁOŻENIE: przy kolizji 409 { code: "RESERVATION_CONFLICT", message, conflicts: ["YYYY-MM-DD", ...] }.
-export const createCompanySeries = (input: CompanySeriesInput) =>
-  apiRequest<CompanySeries>('POST', '/company-reservation-series', input);
+// Backend odpowiada { series, createdOccurrences }; panel potrzebuje samej serii.
+export const createCompanySeries = async (input: CompanySeriesInput) => {
+  const response = await apiRequest<{ series: CompanySeries; createdOccurrences: number }>(
+    'POST',
+    '/company-reservation-series',
+    input,
+  );
+  return response.series;
+};
 
 export const cancelCompanySeries = (id: string) =>
-  apiRequest<CompanySeries>('POST', `/company-reservation-series/${id}/cancel`);
+  apiRequest<{ seriesId: string; cancelledReservations: number; seriesStatus: string }>(
+    'POST',
+    `/company-reservation-series/${id}/cancel`,
+  );

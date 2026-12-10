@@ -119,7 +119,21 @@ class AvailabilityRouter(
                 )
             }
 
-            val created = availabilitySlotRepository.insertAll(toCreate)
+            val created = if (request.from != null && request.to != null) {
+                val from = parseInstant(request.from)
+                val to = parseInstant(request.to)
+                if (from == null || to == null) {
+                    call.respond(HttpStatusCode.BadRequest, ApiError("INVALID_TIME_FORMAT", "Czas musi być w formacie ISO-8601"))
+                    return@put
+                }
+                if (!to.isAfter(from)) {
+                    call.respond(HttpStatusCode.BadRequest, ApiError("INVALID_TIME_RANGE", "Parametr to musi być późniejszy niż from"))
+                    return@put
+                }
+                availabilitySlotRepository.replaceInRange(facilityId, from, to, toCreate)
+            } else {
+                availabilitySlotRepository.insertAll(toCreate)
+            }
             call.respond(AvailabilityWriteResponse(created.map { AvailabilitySlotResponse.from(it) }))
         }
 

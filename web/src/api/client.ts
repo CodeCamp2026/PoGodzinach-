@@ -1,7 +1,5 @@
 // Wspólny klient HTTP dla API backendu (prefix /api/v1, ARCHITECTURE.md §7).
-import { USE_MOCKS } from '../config';
 import { ApiError } from './errors';
-import { mockRequest } from './mock';
 
 export { ApiError, errorMessage } from './errors';
 
@@ -21,10 +19,6 @@ export function setToken(token: string | null): void {
 export type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 export async function apiRequest<T>(method: Method, path: string, body?: unknown): Promise<T> {
-  if (USE_MOCKS) {
-    return mockRequest(method, path, body, getToken()) as Promise<T>;
-  }
-
   const token = getToken();
   const response = await fetch(`${API_BASE}${path}`, {
     method,

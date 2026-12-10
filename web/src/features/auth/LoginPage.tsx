@@ -1,10 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router';
 import { errorMessage } from '../../api/client';
-import { MOCK_ACCOUNTS, MOCK_PASSWORD } from '../../api/mock';
 import { homePathFor, useAuth } from '../../auth/AuthContext';
 import { ErrorBox } from '../../components/Layout';
-import { USE_MOCKS } from '../../config';
 
 const NO_PANEL_MESSAGE =
   'To konto nie ma dostępu do panelu. Mieszkańcy korzystają z aplikacji mobilnej, a operatorzy wejścia — z ekranu skanera QR/NFC.';
@@ -61,18 +59,6 @@ export function LoginPage() {
         <p className="muted">
           Dyrektor z tokenem od MOSiR? <Link to="/activate">Aktywuj konto</Link>
         </p>
-        {USE_MOCKS && (
-          <div className="hint">
-            Tryb danych testowych. Hasło: <code>{MOCK_PASSWORD}</code>
-            <div className="hint-accounts">
-              {MOCK_ACCOUNTS.map((a) => (
-                <button key={a.email} type="button" className="btn-link" onClick={() => { setEmail(a.email); setPassword(MOCK_PASSWORD); }}>
-                  {a.label}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
       </form>
     </main>
   );
