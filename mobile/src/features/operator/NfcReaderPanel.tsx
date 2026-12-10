@@ -1,14 +1,11 @@
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { AppState, StyleSheet, Text, View } from 'react-native';
 
 import { verifyNfcAccess } from '@/api/access';
 import type { VerifyResponse } from '@/api/types';
 import { ErrorMessage, Loading, colors, errorMessage, fontSize, spacing } from '@/components/ui';
-import { AccessResult } from '@/features/access/AccessResult';
-import { reasonText } from '@/features/access/reasons';
 import { useNfcUnavailableReason } from '@/features/access/useNfcStatus';
-import { formatTime } from '@/features/reservations/format';
 
 import { nfc, type NfcReadErrorReason } from '../../../modules/pogodzinach-nfc';
 
@@ -24,9 +21,14 @@ type State =
   | { name: 'result'; response: VerifyResponse }
   | { name: 'error'; message: string };
 
-type Props = { facilityId: string; onNext: () => void };
+type Props = {
+  facilityId: string;
+  /** Decyzja backendu — ekran pokazuje ją na pełnym ekranie. */
+  onResult: (response: VerifyResponse) => void;
+  onNext: () => void;
+};
 
-export function NfcReaderPanel({ facilityId, onNext }: Props) {
+export function NfcReaderPanel({ facilityId, onResult, onNext }: Props) {
   const unavailable = useNfcUnavailableReason('reader');
   const [state, setState] = useState<State>({ name: 'reading' });
 
@@ -73,33 +75,19 @@ export function NfcReaderPanel({ facilityId, onNext }: Props) {
     }, [facilityId, unavailable]),
   );
 
+  useEffect(() => {
+    if (state.name === 'result') onResult(state.response);
+  }, [state, onResult]);
+
   if (unavailable) return <Text style={styles.hint}>{unavailable}</Text>;
   if (state.name === 'verifying') return <Loading text="Weryfikacja…" />;
   if (state.name === 'error') return <ErrorMessage message={state.message} onRetry={onNext} />;
-
-  if (state.name === 'result') {
-    const { response } = state;
-    const exit = response.direction === 'EXIT';
-    return (
-      <AccessResult
-        tone={response.granted ? (exit ? 'exit' : 'granted') : 'denied'}
-        title={response.granted ? (exit ? 'WYJŚCIE' : 'WEJŚCIE') : 'ODMOWA'}
-        details={
-          response.granted
-            ? [response.facilityName, response.validUntil && `Rezerwacja do ${formatTime(response.validUntil)}`]
-            : [reasonText(response.reason)]
-        }
-        nextLabel="Następna osoba"
-        onNext={onNext}
-      />
-    );
-  }
 
   return (
     <View style={styles.container}>
       <Text style={styles.title}>Przyłóż telefon mieszkańca</Text>
       <Text style={styles.hint}>Wejście albo wyjście rozpozna system.</Text>
-      {state.hint && <Text style={styles.warning}>{state.hint}</Text>}
+      {state.name === 'reading' && state.hint && <Text style={styles.warning}>{state.hint}</Text>}
     </View>
   );
 }
@@ -108,5 +96,5 @@ const styles = StyleSheet.create({
   container: { gap: spacing.md, paddingVertical: spacing.xl },
   title: { fontSize: fontSize.xl, fontWeight: '700', color: colors.text, textAlign: 'center' },
   hint: { fontSize: fontSize.md, color: colors.textMuted, textAlign: 'center' },
-  warning: { fontSize: fontSize.md, color: colors.danger, textAlign: 'center' },
+  warning: { fontSize: fontSize.md, color: colors.redStrong, textAlign: 'center' },
 });
