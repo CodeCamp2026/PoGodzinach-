@@ -31,7 +31,6 @@ import {
 import { buildDaySlots, isValidSelection, SLOT_MINUTES, type SlotState } from '@/features/reservations/slots';
 
 const DAYS_AHEAD = 14; // dwa wiersze po 7 dni
-const REFRESH_CODES = ['SLOT_UNAVAILABLE', 'RESERVATION_CONFLICT'];
 const MIN_GROUP = 2;
 
 type ReservationKind = 'INDIVIDUAL' | 'GROUP';
@@ -152,7 +151,8 @@ export default function BookScreen() {
       router.replace(`/reservations/${reservation.id}`);
     } catch (e) {
       setSubmitError(errorMessage(e));
-      if (e instanceof ApiError && REFRESH_CODES.includes(e.code)) {
+      // 409 = termin zajęty albo niedostępny (backend zwraca INVALID_STATE) — odświeżamy siatkę.
+      if (e instanceof ApiError && e.status === 409) {
         clearSelection();
         load();
       }
