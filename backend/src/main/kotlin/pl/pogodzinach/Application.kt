@@ -1,10 +1,13 @@
 package pl.pogodzinach
 
 import io.ktor.serialization.kotlinx.json.*
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
 import io.ktor.server.application.*
 import io.ktor.server.engine.*
 import io.ktor.server.netty.*
 import io.ktor.server.plugins.contentnegotiation.*
+import io.ktor.server.plugins.cors.routing.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
 import kotlinx.serialization.json.Json
@@ -41,6 +44,19 @@ fun main() {
 }
 
 fun Application.module() {
+    install(CORS) {
+        allowHost("localhost:8083")
+        allowHost("127.0.0.1:8083")
+        allowHeader(HttpHeaders.Authorization)
+        allowHeader(HttpHeaders.ContentType)
+        allowMethod(HttpMethod.Get)
+        allowMethod(HttpMethod.Post)
+        allowMethod(HttpMethod.Put)
+        allowMethod(HttpMethod.Patch)
+        allowMethod(HttpMethod.Delete)
+        allowMethod(HttpMethod.Options)
+        allowMethod(HttpMethod.Head)
+    }
     install(ContentNegotiation) {
         json(Json { ignoreUnknownKeys = true })
     }

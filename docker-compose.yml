@@ -27,5 +27,15 @@ services:
     ports:
       - "8080:8080"
 
+  swagger-ui:
+    image: swaggerapi/swagger-ui
+    restart: unless-stopped
+    environment:
+      SWAGGER_JSON: /openapi.yaml
+    ports:
+      - "8083:8080"
+    volumes:
+      - ./backend/openapi.yaml:/openapi.yaml:ro
+
 volumes:
   postgres_data:
