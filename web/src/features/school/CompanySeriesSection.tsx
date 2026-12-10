@@ -26,6 +26,8 @@ const emptyForm = () => ({
 // W-008: dyrektor wprowadza stałe, cotygodniowe terminy uzgodnione z firmą.
 export function CompanySeriesSection({ facilities }: { facilities: Facility[] }) {
   const load = useLoad(api.listCompanySeries, []);
+  // MOSiR dostaje serie wszystkich placówek — pokazujemy tylko te z obiektów bieżącej szkoły.
+  const seriesList = load.data?.filter((s) => facilities.some((f) => f.id === s.facilityId));
   const [form, setForm] = useState(emptyForm);
   const [facilityId, setFacilityId] = useState(facilities[0]?.id ?? '');
   const [error, setError] = useState<string | null>(null);
@@ -185,7 +187,7 @@ export function CompanySeriesSection({ facilities }: { facilities: Facility[] })
       <h3>Serie</h3>
       <ErrorBox message={load.error} />
       {load.loading && <p className="muted">Ładowanie…</p>}
-      {load.data && (
+      {seriesList && (
         <table>
           <thead>
             <tr>
@@ -199,12 +201,12 @@ export function CompanySeriesSection({ facilities }: { facilities: Facility[] })
             </tr>
           </thead>
           <tbody>
-            {load.data.length === 0 && (
+            {seriesList.length === 0 && (
               <tr>
                 <td colSpan={7} className="muted">Brak serii.</td>
               </tr>
             )}
-            {load.data.map((s) => (
+            {seriesList.map((s) => (
               <tr key={s.id} className={s.status === 'ACTIVE' ? '' : 'row-inactive'}>
                 <td>{s.company.name}</td>
                 <td>{s.facilityName}</td>

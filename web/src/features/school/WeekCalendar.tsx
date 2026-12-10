@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { errorMessage } from '../../api/client';
 import * as api from '../../api/endpoints';
 import { ErrorBox } from '../../components/Layout';
@@ -27,6 +27,7 @@ import { useLoad } from '../../lib/useLoad';
 import type { AvailabilityStatus, Facility, Reservation } from '../../types';
 import { isCellReserved, saveDays, TIMES } from './calendarData';
 import { LessonPlanEditor } from './LessonPlanEditor';
+import { EDITOR_WIDTH, endTime, SlotEditor, type EditorPosition, type EditorState } from './SlotEditor';
 
 const ROW_HEIGHT = 22; // px na komórkę 30 min — musi zgadzać się z --row-h w CSS
 
@@ -55,8 +56,9 @@ export function WeekCalendar({ schoolId, facilities }: { schoolId: string; facil
   const [edits, setEdits] = useState<Record<string, Cell[]>>({});
   const [drag, setDrag] = useState<Selection | null>(null);
   const [move, setMove] = useState<Move | null>(null);
-  const [selection, setSelection] = useState<Selection | null>(null);
-  const [note, setNote] = useState('');
+  const [editor, setEditor] = useState<EditorState | null>(null);
+  const [editorPos, setEditorPos] = useState<EditorPosition | null>(null);
+  const gridRef = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -79,14 +81,14 @@ export function WeekCalendar({ schoolId, facilities }: { schoolId: string; facil
 
   useEffect(() => {
     setEdits({});
-    setSelection(null);
+    setEditor(null);
   }, [load.data]);
 
-  // Koniec przeciągania także poza siatką.
+  // Koniec przeciągania (także poza siatką) od razu otwiera okienko edycji.
   useEffect(() => {
     if (!drag) return;
     const finish = () => {
-      setSelection({ date: drag.date, from: Math.min(drag.from, drag.to), to: Math.max(drag.from, drag.to) });
+      openEditor(drag.date, Math.min(drag.from, drag.to), Math.max(drag.from, drag.to), drag.from === drag.to);
       setDrag(null);
     };
     window.addEventListener('mouseup', finish);
@@ -114,7 +116,7 @@ export function WeekCalendar({ schoolId, facilities }: { schoolId: string; facil
     if (!block) return;
     setInfo(null);
     setError(null);
-    setSelection(null);
+    setEditor(null);
     setMove({ date, start: block.start, length: block.end - block.start + 1, to: block.start });
   }
 
@@ -158,20 +160,69 @@ export function WeekCalendar({ schoolId, facilities }: { schoolId: string; facil
     if (confirmLeave()) setFacilityId(id);
   }
 
-  function applyStatus(status: AvailabilityStatus | null) {
-    if (!selection) return;
-    const { date, from, to } = selection;
-    const start = TIMES[from];
-    const end = fromMinutes(toMinutes(TIMES[to]) + SLOT_MINUTES);
-    if (status !== 'AVAILABLE' && TIMES.slice(from, to + 1).some((t) => isCellReserved(reservations, date, t))) {
-      setError('Zaznaczenie obejmuje potwierdzoną rezerwację. Najpierw ją anuluj w zakładce „Rezerwacje”.');
+  // Kliknięcie w blok edytuje cały blok; kliknięcie w puste pole proponuje 60 minut;
+  // zaznaczenie przeciągnięciem edytuje dokładnie zaznaczone godziny.
+  function openEditor(date: string, from: number, to: number, isClick: boolean) {
+    setInfo(null);
+    setError(null);
+    const cells = cellsFor(date);
+    const block = isClick ? blockAt(cells, from) : null;
+    if (block) {
+      const first = cells[block.start];
+      setEditor({ date, from: block.start, to: block.end, status: first.status!, note: first.note, original: { from: block.start, to: block.end }, copyTo: [] });
       return;
     }
-    setError(null);
-    setInfo(null);
-    setEdits({ ...edits, [date]: markRange(cellsFor(date), start, end, status, note.trim()) });
-    setSelection(null);
+    const first = cells[from];
+    setEditor({
+      date, from, to: isClick ? Math.min(from + 1, TIMES.length - 1) : to,
+      status: first.status ?? 'AVAILABLE', note: first.note, original: null, copyTo: [],
+    });
   }
+
+  // Dni po zastosowaniu okienka; `status` null = wyczyszczenie przedziału.
+  function editedDays(ed: EditorState, status: AvailabilityStatus | null) {
+    const result: Record<string, Cell[]> = {};
+    const conflicts: string[] = [];
+    for (const date of [ed.date, ...ed.copyTo]) {
+      const before = cellsFor(date);
+      let cells = before;
+      if (date === ed.date && ed.original) cells = markRange(cells, TIMES[ed.original.from], endTime(ed.original.to), null);
+      cells = markRange(cells, TIMES[ed.from], endTime(ed.to), status, ed.note.trim());
+      // Potwierdzona rezerwacja musi zostać w godzinach „Dostępny”.
+      const lost = cells.some(
+        (c, i) => c.status !== before[i].status && c.status !== 'AVAILABLE' && isCellReserved(reservations, date, c.time),
+      );
+      if (lost) conflicts.push(date);
+      result[date] = cells;
+    }
+    return { result, conflicts };
+  }
+
+  function applyEditor(status: AvailabilityStatus | null) {
+    if (!editor) return;
+    const { result, conflicts } = editedDays(editor, status);
+    if (conflicts.length > 0) return;
+    setEdits({ ...edits, ...result });
+    const count = 1 + editor.copyTo.length;
+    const what = status === null ? 'Wyczyszczono' : status === 'AVAILABLE' ? 'Ustawiono „Dostępny”' : 'Ustawiono „Niedostępny”';
+    setInfo(`${what} ${TIMES[editor.from]}–${endTime(editor.to)}${count > 1 ? ` w ${count} dniach` : ''} — pamiętaj o „Zapisz zmiany”.`);
+    setEditor(null);
+  }
+
+  const closeEditor = useCallback(() => setEditor(null), []);
+
+  // Okienko obok zaznaczenia: po prawej stronie kolumny, a gdy brak miejsca — po lewej.
+  useLayoutEffect(() => {
+    if (!editor || !gridRef.current) return setEditorPos(null);
+    const column = gridRef.current.querySelector<HTMLElement>(`[data-date="${editor.date}"]`);
+    if (!column) return;
+    const rect = column.getBoundingClientRect();
+    const gap = 10;
+    const fitsRight = rect.right + gap + EDITOR_WIDTH <= window.innerWidth - 8;
+    const left = fitsRight ? rect.right + gap : Math.max(8, rect.left - gap - EDITOR_WIDTH);
+    const top = Math.max(rect.top + editor.from * ROW_HEIGHT, 8) + window.scrollY;
+    setEditorPos({ top, left: left + window.scrollX });
+  }, [editor?.date, editor?.from]);
 
   async function handleSave() {
     for (const date of dirtyDates) {
@@ -193,12 +244,14 @@ export function WeekCalendar({ schoolId, facilities }: { schoolId: string; facil
 
   if (facilities.length === 0) return <p className="muted">Placówka nie ma aktywnych obiektów. Obiekty dodaje MOSiR.</p>;
 
-  const active = drag ?? selection;
-  const isSelected = (date: string, i: number) =>
-    active !== null && active.date === date && i >= Math.min(active.from, active.to) && i <= Math.max(active.from, active.to);
-  const selectionLabel =
-    selection &&
-    `${WEEKDAY_SHORT[days.indexOf(selection.date) + 1]} ${formatDate(selection.date)}, ${TIMES[selection.from]}–${fromMinutes(toMinutes(TIMES[selection.to]) + SLOT_MINUTES)}`;
+  const isDragged = (date: string, i: number) =>
+    drag !== null && drag.date === date && i >= Math.min(drag.from, drag.to) && i <= Math.max(drag.from, drag.to);
+  const isEdited = (date: string, i: number) =>
+    editor !== null && (editor.date === date || editor.copyTo.includes(date)) && i >= editor.from && i <= editor.to;
+  // Podgląd na żywo: kalendarz pokazuje dzień tak, jak będzie wyglądał po „Zastosuj”.
+  const preview = editor ? editedDays(editor, editor.status) : null;
+  const editorConflicts = editor ? { apply: preview!.conflicts, clear: editedDays(editor, null).conflicts } : { apply: [], clear: [] };
+  const shownCells = (date: string) => preview?.result[date] ?? displayedCells(date);
 
   return (
     <section className="week-calendar">
@@ -230,24 +283,15 @@ export function WeekCalendar({ schoolId, facilities }: { schoolId: string; facil
         />
       )}
 
-      <div className="toolbar">
-        <span className="selection-label">
-          {selectionLabel ? (
-            <>Zaznaczono: <strong>{selectionLabel}</strong></>
-          ) : (
-            'Przeciągnij po dniu, aby zaznaczyć godziny. Złap blok za ⠿, aby go przesunąć.'
-          )}
-        </span>
-        <button type="button" className="btn-ok" disabled={!selection} onClick={() => applyStatus('AVAILABLE')}>Dostępny</button>
-        <input className="note-input" placeholder="Notatka do blokady" value={note} onChange={(e) => setNote(e.target.value)} />
-        <button type="button" className="btn-danger" disabled={!selection} onClick={() => applyStatus('UNAVAILABLE')}>Niedostępny</button>
-        <button type="button" className="btn-secondary" disabled={!selection} onClick={() => applyStatus(null)}>Wyczyść</button>
-      </div>
+      <p className="muted small cal-hint">
+        Kliknij blok, aby go edytować, albo przeciągnij po dniu, aby zaznaczyć nowe godziny — okienko edycji otworzy się od razu.
+        Złap blok za ⠿, aby go przesunąć.
+      </p>
 
       <ErrorBox message={load.error ?? error} />
       {info && <p className="success">{info}</p>}
 
-      <div className={move ? 'cal-grid-wrap is-moving' : 'cal-grid-wrap'}>
+      <div ref={gridRef} className={move ? 'cal-grid-wrap is-moving' : 'cal-grid-wrap'}>
         <div className="cal-days-header">
           <span />
           {days.map((date, i) => (
@@ -273,13 +317,14 @@ export function WeekCalendar({ schoolId, facilities }: { schoolId: string; facil
                 <DayColumn
                   key={date}
                   date={date}
-                  cells={displayedCells(date)}
+                  cells={shownCells(date)}
                   reservations={reservations}
-                  isSelected={(i) => isSelected(date, i)}
+                  isSelected={(i) => isDragged(date, i)}
+                  isEdited={(i) => isEdited(date, i)}
                   isMoving={(i) => move?.date === date && i >= move.to && i < move.to + move.length}
                   onCellDown={(i) => {
                     setInfo(null);
-                    setSelection(null);
+                    setEditor(null);
                     setDrag({ date, from: i, to: i });
                   }}
                   onCellEnter={(i) => {
@@ -293,6 +338,19 @@ export function WeekCalendar({ schoolId, facilities }: { schoolId: string; facil
           )}
         </div>
       </div>
+
+      {editor && editorPos && (
+        <SlotEditor
+          editor={editor}
+          days={days}
+          position={editorPos}
+          conflicts={editorConflicts}
+          onChange={setEditor}
+          onApply={() => applyEditor(editor.status)}
+          onClear={() => applyEditor(null)}
+          onCancel={closeEditor}
+        />
+      )}
 
       <div className="legend">
         <span><i className="cell-available" /> Dostępny</span>
@@ -319,6 +377,7 @@ function DayColumn({
   cells,
   reservations,
   isSelected,
+  isEdited,
   isMoving,
   onCellDown,
   onCellEnter,
@@ -328,6 +387,7 @@ function DayColumn({
   cells: Cell[];
   reservations: Reservation[];
   isSelected: (index: number) => boolean;
+  isEdited: (index: number) => boolean;
   isMoving: (index: number) => boolean;
   onCellDown: (index: number) => void;
   onCellEnter: (index: number) => void;
@@ -346,13 +406,13 @@ function DayColumn({
   };
 
   return (
-    <div className="cal-day">
+    <div className="cal-day" data-date={date}>
       {cells.map((cell, i) => {
         const status = cell.status === 'AVAILABLE' ? 'cell-available' : cell.status === 'UNAVAILABLE' ? 'cell-unavailable' : 'cell-unset';
         return (
           <div
             key={cell.time}
-            className={`cal-slot ${status}${isSelected(i) ? ' cell-selected' : ''}${isMoving(i) ? ' cell-moving' : ''}${cell.time.endsWith(':00') ? ' slot-hour' : ''}`}
+            className={`cal-slot ${status}${isSelected(i) ? ' cell-selected' : ''}${isEdited(i) ? ' cell-editing' : ''}${isEdited(i) && !isEdited(i - 1) ? ' edit-first' : ''}${isEdited(i) && !isEdited(i + 1) ? ' edit-last' : ''}${isMoving(i) ? ' cell-moving' : ''}${cell.time.endsWith(':00') ? ' slot-hour' : ''}`}
             onMouseDown={(e) => {
               e.preventDefault();
               onCellDown(i);

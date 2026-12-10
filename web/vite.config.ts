@@ -9,6 +9,8 @@ export default defineConfig({
   plugins: [react()],
   server: {
     port: 5173,
+    // Podgląd przez szybki tunel Cloudflare (cloudflared tunnel --url ...).
+    allowedHosts: ['.trycloudflare.com'],
     proxy: {
       '/api': apiTarget,
     },

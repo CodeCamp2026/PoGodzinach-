@@ -13,6 +13,8 @@ import type {
   Reservation,
   School,
   SchoolInput,
+  StatsBucket,
+  UsageStats,
 } from '../types';
 
 const q = (params: Record<string, string | undefined>) => {
@@ -41,6 +43,8 @@ export const activateDirector = (input: {
 // --- MOSiR (§8.2) ---
 
 export const listSchools = () => apiRequest<School[]>('GET', '/admin/schools');
+
+export const getSchool = (id: string) => apiRequest<School>('GET', `/admin/schools/${id}`);
 
 export const createSchool = (input: SchoolInput) => apiRequest<School>('POST', '/admin/schools', input);
 
@@ -96,6 +100,18 @@ export const listSchoolReservations = (
 ) => apiRequest<Reservation[]>('GET', `/schools/${schoolId}/reservations${q(params)}`);
 
 export const cancelReservation = (id: string) => apiRequest<Reservation>('POST', `/reservations/${id}/cancel`);
+
+// --- Statystyki (N-001, nice-to-have) ---
+
+// ZAŁOŻENIE: brak tych endpointów w ARCHITECTURE.md. Daty YYYY-MM-DD (Warszawa), zakres włącznie;
+// sposób liczenia opisuje computeUsageStats w lib/usageStats.ts.
+type StatsQuery = { from: string; to: string; bucket: StatsBucket };
+
+export const getAdminStats = ({ from, to, bucket }: StatsQuery) =>
+  apiRequest<UsageStats>('GET', `/admin/stats${q({ from, to, bucket })}`);
+
+export const getSchoolStats = (schoolId: string, { from, to, bucket }: StatsQuery) =>
+  apiRequest<UsageStats>('GET', `/schools/${schoolId}/stats${q({ from, to, bucket })}`);
 
 // --- Serie firmowe (§8.6) ---
 

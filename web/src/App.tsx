@@ -4,7 +4,6 @@ import { ActivatePage } from './features/auth/ActivatePage';
 import { LoginPage } from './features/auth/LoginPage';
 import { MosirPage } from './features/mosir/MosirPage';
 import { SchoolPage } from './features/school/SchoolPage';
-import { OperatorPage } from './features/operator/OperatorPage';
 
 export function App() {
   return (
@@ -19,20 +18,20 @@ export function App() {
           </RequireRole>
         }
       />
+      {/* MOSiR wchodzi do panelu dowolnej szkoły z uprawnieniami dyrektora. */}
+      <Route
+        path="/mosir/schools/:schoolId"
+        element={
+          <RequireRole roles={['MOSIR_ADMIN']}>
+            <SchoolPage />
+          </RequireRole>
+        }
+      />
       <Route
         path="/school"
         element={
           <RequireRole roles={['SCHOOL_DIRECTOR']}>
             <SchoolPage />
-          </RequireRole>
-        }
-      />
-      {/* Ekran operatora (W-009) robi inna osoba — tu tylko trasa i ograniczenie ról. */}
-      <Route
-        path="/operator"
-        element={
-          <RequireRole roles={['SCHOOL_OPERATOR', 'SCHOOL_DIRECTOR', 'MOSIR_ADMIN']}>
-            <OperatorPage />
           </RequireRole>
         }
       />

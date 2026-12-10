@@ -33,14 +33,25 @@ export function gridTimes(start: string, end: string): string[] {
   return times;
 }
 
+// Formatery tworzymy raz — konstruktor Intl jest kosztowny, a statystyki wołają te funkcje tysiące razy.
+const OFFSET_FORMAT = new Intl.DateTimeFormat('en-US', { timeZone: TIME_ZONE, timeZoneName: 'longOffset' });
+const PARTS_FORMAT = new Intl.DateTimeFormat('en-CA', {
+  timeZone: TIME_ZONE,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+
 // Offset strefy Warszawy (np. "+01:00" zimą, "+02:00" latem) dla podanej daty i godziny.
 export function warsawOffset(date: string, time: string): string {
   const [y, mo, d] = date.split('-').map(Number);
   const [h, mi] = time.split(':').map(Number);
   // Przybliżenie: chwila liczona jak UTC; różnica ma znaczenie tylko w nocy zmiany czasu.
   const instant = new Date(Date.UTC(y, mo - 1, d, h, mi));
-  const name = new Intl.DateTimeFormat('en-US', { timeZone: TIME_ZONE, timeZoneName: 'longOffset' })
-    .formatToParts(instant)
+  const name = OFFSET_FORMAT.formatToParts(instant)
     .find((p) => p.type === 'timeZoneName')?.value;
   const offset = name?.replace('GMT', '') ?? '';
   return offset === '' ? '+00:00' : offset;
@@ -53,15 +64,8 @@ export function toWarsawIso(date: string, time: string): string {
 
 // ISO-8601 -> data (YYYY-MM-DD) i godzina (HH:MM) w Warszawie.
 export function warsawParts(iso: string): { date: string; time: string } {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: TIME_ZONE,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  }).formatToParts(new Date(iso));
+  const parts = PARTS_FORMAT.formatToParts(new Date(iso));
+
   const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
   return { date: `${get('year')}-${get('month')}-${get('day')}`, time: `${get('hour')}:${get('minute')}` };
 }

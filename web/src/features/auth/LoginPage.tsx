@@ -6,7 +6,8 @@ import { homePathFor, useAuth } from '../../auth/AuthContext';
 import { ErrorBox } from '../../components/Layout';
 import { USE_MOCKS } from '../../config';
 
-const NO_PANEL_MESSAGE = 'To konto nie ma dostępu do panelu. Mieszkańcy korzystają z aplikacji mobilnej.';
+const NO_PANEL_MESSAGE =
+  'To konto nie ma dostępu do panelu. Mieszkańcy korzystają z aplikacji mobilnej, a operatorzy wejścia — z ekranu skanera QR/NFC.';
 
 export function LoginPage() {
   const { user, loading, login, logout } = useAuth();

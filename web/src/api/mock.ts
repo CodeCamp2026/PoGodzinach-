@@ -2,6 +2,8 @@
 // Odwzorowuje ścieżki z ARCHITECTURE.md §8, żeby przełączenie na prawdziwe API nie zmieniało ekranów.
 // Dane znikają po odświeżeniu strony. Konta testowe: patrz MOCK_ACCOUNTS.
 import { ApiError } from './errors';
+import { generateHistory } from './mockHistory';
+import { computeUsageStats } from '../lib/usageStats';
 import {
   addDays,
   isoWeekday,
@@ -25,7 +27,6 @@ export const MOCK_PASSWORD = 'demo1234';
 export const MOCK_ACCOUNTS = [
   { email: 'mosir@demo.pl', label: 'MOSiR' },
   { email: 'dyrektor@demo.pl', label: 'Dyrektor' },
-  { email: 'operator@demo.pl', label: 'Operator' },
 ];
 
 interface MockUser extends CurrentUser {
@@ -47,8 +48,11 @@ const users: MockUser[] = [
 ];
 
 const schools: School[] = [
-  { id: 's-1', name: 'Szkoła Podstawowa nr 10', address: 'Lublin, ul. Przykładowa 10', latitude: 51.246, longitude: 22.568 },
-  { id: 's-2', name: 'III Liceum Ogólnokształcące', address: 'Lublin, ul. Szkolna 3', latitude: 51.25, longitude: 22.57 },
+  { id: 's-1', name: 'Szkoła Podstawowa nr 10', address: 'ul. Przykładowa 10, Lublin', latitude: 51.246, longitude: 22.568 },
+  { id: 's-2', name: 'III Liceum Ogólnokształcące', address: 'ul. Szkolna 3, Lublin', latitude: 51.25, longitude: 22.57 },
+  { id: 's-3', name: 'Zespół Szkół Sportowych', address: 'ul. Sportowa 5, Lublin', latitude: 51.2357, longitude: 22.5153 },
+  { id: 's-4', name: 'Szkoła Podstawowa nr 24', address: 'ul. Zielona 24, Lublin', latitude: 51.2205, longitude: 22.59 },
+  { id: 's-5', name: 'Technikum nr 2', address: 'ul. Nowa 2, Lublin', latitude: null, longitude: null },
 ];
 
 const memberships: { schoolId: string; userId: string; role: 'DIRECTOR' | 'OPERATOR' }[] = [
@@ -60,6 +64,11 @@ const facilities: Facility[] = [
   { id: 'f-1', schoolId: 's-1', name: 'Boisko Orlik', type: 'PITCH', description: 'Boisko wielofunkcyjne', capacity: 20, latitude: 51.246, longitude: 22.568, isActive: true },
   { id: 'f-2', schoolId: 's-1', name: 'Sala gimnastyczna', type: 'GYM', description: null, capacity: 30, latitude: 51.246, longitude: 22.568, isActive: true },
   { id: 'f-3', schoolId: 's-2', name: 'Basen', type: 'POOL', description: '25 m, 4 tory', capacity: 16, latitude: 51.25, longitude: 22.57, isActive: true },
+  { id: 'f-4', schoolId: 's-3', name: 'Hala sportowa', type: 'GYM', description: 'Hala z trybunami', capacity: 60, latitude: null, longitude: null, isActive: true },
+  { id: 'f-5', schoolId: 's-3', name: 'Korty tenisowe', type: 'COURT', description: '2 korty ziemne', capacity: 8, latitude: 51.2368, longitude: 22.5176, isActive: true },
+  { id: 'f-6', schoolId: 's-3', name: 'Stadion lekkoatletyczny', type: 'OTHER', description: 'Bieżnia 400 m', capacity: 40, latitude: 51.2343, longitude: 22.5128, isActive: true },
+  { id: 'f-7', schoolId: 's-4', name: 'Boisko piłkarskie', type: 'PITCH', description: null, capacity: 22, latitude: null, longitude: null, isActive: true },
+  { id: 'f-8', schoolId: 's-4', name: 'Boisko do koszykówki', type: 'COURT', description: null, capacity: 10, latitude: null, longitude: null, isActive: true },
 ];
 
 const slots: (AvailabilitySlot & { facilityId: string })[] = [today, tomorrow].flatMap((date) => [
@@ -72,6 +81,15 @@ const reservations: MockReservation[] = [
   { id: 'r-1', facilityId: 'f-1', facilityName: 'Boisko Orlik', type: 'INDIVIDUAL', startsAt: toWarsawIso(today, '16:00'), endsAt: toWarsawIso(today, '17:00'), participantsCount: 1, price: '0.00', status: 'CONFIRMED', ownerName: 'Anna Nowak', companyName: null, seriesId: null },
   { id: 'r-2', facilityId: 'f-1', facilityName: 'Boisko Orlik', type: 'GROUP', startsAt: toWarsawIso(tomorrow, '19:00'), endsAt: toWarsawIso(tomorrow, '20:30'), participantsCount: 8, price: '0.00', status: 'CONFIRMED', ownerName: 'Tomasz Zieliński', companyName: null, seriesId: null },
 ];
+
+// Historia do pulpitu statystyk. Dla Boiska Orlik dziś i jutro zostają ręczne dane powyżej.
+const history = generateHistory({
+  facilities,
+  today,
+  skip: (facilityId, date) => facilityId === 'f-1' && (date === today || date === tomorrow),
+});
+slots.push(...history.slots);
+reservations.push(...history.reservations);
 
 const series: CompanySeries[] = [];
 const activationTokens = new Map<string, { schoolId: string; expiresAt: string }>();
@@ -103,6 +121,16 @@ function findFacility(id: string): Facility {
 
 const overlaps = (aStart: string, aEnd: string, bStart: string, bEnd: string) =>
   new Date(aStart) < new Date(bEnd) && new Date(bStart) < new Date(aEnd);
+
+function usageStats(scope: Facility[], query: URLSearchParams) {
+  const from = query.get('from');
+  const to = query.get('to');
+  if (!from || !to || from > to) return fail(400, 'INVALID_RANGE', 'Podaj poprawny zakres dat.');
+  return computeUsageStats({
+    from, to, bucket: query.get('bucket') === 'month' ? 'month' : 'day',
+    facilities: scope, schools, slots, reservations,
+  });
+}
 
 const publicReservation = ({ seriesId: _seriesId, ...r }: MockReservation): Reservation => r;
 
@@ -147,6 +175,10 @@ const routes: [string, RegExp, Handler][] = [
   ['GET', /^\/admin\/schools$/, (_p, _b, user) => {
     requireRole(user, ['MOSIR_ADMIN']);
     return schools;
+  }],
+  ['GET', /^\/admin\/schools\/([^/]+)$/, ([id], _b, user) => {
+    requireRole(user, ['MOSIR_ADMIN']);
+    return schools.find((s) => s.id === id) ?? fail(404, 'SCHOOL_NOT_FOUND', 'Nie znaleziono placówki.');
   }],
   ['POST', /^\/admin\/schools$/, (_p, body, user) => {
     requireRole(user, ['MOSIR_ADMIN']);
@@ -208,7 +240,6 @@ const routes: [string, RegExp, Handler][] = [
       });
   }],
   ['POST', /^\/schools\/([^/]+)\/members$/, ([schoolId], body, user) => {
-    requireRole(user, ['SCHOOL_DIRECTOR']);
     requireSchoolAccess(user, schoolId);
     const target = users.find((u) => u.email === body.email);
     if (!target) return fail(404, 'USER_NOT_FOUND', 'Nie znaleziono konta z tym adresem email.');
@@ -219,7 +250,6 @@ const routes: [string, RegExp, Handler][] = [
     return { userId: target.id, email: target.email, firstName: target.firstName, lastName: target.lastName, role: 'OPERATOR' };
   }],
   ['DELETE', /^\/schools\/([^/]+)\/members\/([^/]+)$/, ([schoolId, userId], _b, user) => {
-    requireRole(user, ['SCHOOL_DIRECTOR']);
     requireSchoolAccess(user, schoolId);
     const index = memberships.findIndex((m) => m.schoolId === schoolId && m.userId === userId && m.role === 'OPERATOR');
     if (index < 0) return fail(404, 'MEMBER_NOT_FOUND', 'Nie znaleziono operatora w tej placówce.');
@@ -274,6 +304,16 @@ const routes: [string, RegExp, Handler][] = [
     requireSchoolAccess(user, findFacility(reservation.facilityId).schoolId);
     reservation.status = 'CANCELLED';
     return publicReservation(reservation);
+  }],
+
+  // Statystyki (N-001)
+  ['GET', /^\/admin\/stats$/, (_p, _b, user, query) => {
+    requireRole(user, ['MOSIR_ADMIN']);
+    return usageStats(facilities, query);
+  }],
+  ['GET', /^\/schools\/([^/]+)\/stats$/, ([schoolId], _b, user, query) => {
+    requireSchoolAccess(user, schoolId);
+    return usageStats(facilities.filter((f) => f.schoolId === schoolId), query);
   }],
 
   // Serie firmowe

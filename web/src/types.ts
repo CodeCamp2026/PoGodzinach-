@@ -96,6 +96,45 @@ export interface CompanySeriesInput {
   participantsCount: number | null;
 }
 
+// Statystyki wykorzystania (N-001, nice-to-have). ZAŁOŻENIE: brak kontraktu w ARCHITECTURE.md.
+// Daty lokalne (Europe/Warsaw), zakres from–to włącznie. „Zarezerwowane” = minuty rezerwacji
+// (bez anulowanych) mieszczące się w przedziałach AVAILABLE, więc wykorzystanie nie przekracza 100%.
+export type StatsBucket = 'day' | 'month';
+
+export interface UsageBucket {
+  key: string; // YYYY-MM-DD (day) albo YYYY-MM (month)
+  availableMinutes: number;
+  reservedMinutes: number;
+}
+
+export interface FacilityUsage {
+  facilityId: string;
+  facilityName: string;
+  facilityType: FacilityType;
+  isActive: boolean;
+  schoolId: string;
+  schoolName: string;
+  availableMinutes: number;
+  reservedMinutes: number;
+  reservations: number;
+}
+
+export interface UsageStats {
+  from: string;
+  to: string;
+  bucket: StatsBucket;
+  totals: {
+    availableMinutes: number;
+    reservedMinutes: number;
+    reservations: number;
+    participants: number;
+    cancelled: number;
+  };
+  byType: Record<ReservationType, number>;
+  buckets: UsageBucket[];
+  facilities: FacilityUsage[];
+}
+
 export interface CompanySeries extends CompanySeriesInput {
   id: string;
   facilityName: string;

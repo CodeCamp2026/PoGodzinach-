@@ -13,15 +13,13 @@ interface AuthState {
 
 const AuthContext = createContext<AuthState | null>(null);
 
-// Ekran startowy dla roli. Mieszkaniec (USER) korzysta z aplikacji mobilnej, nie z panelu.
+// Ekran startowy dla roli. Mieszkaniec (USER) i operator wejścia nie mają panelu web.
 export function homePathFor(role: Role): string | null {
   switch (role) {
     case 'MOSIR_ADMIN':
       return '/mosir';
     case 'SCHOOL_DIRECTOR':
       return '/school';
-    case 'SCHOOL_OPERATOR':
-      return '/operator';
     default:
       return null;
   }

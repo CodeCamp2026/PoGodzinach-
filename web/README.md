@@ -1,7 +1,7 @@
 # Panel web
 
 TypeScript, dla MOSiR (`features/mosir`) i szkół (`features/school`).
-`features/operator` to osobny ekran skanera QR/NFC, bez dostępu do panelu (W-009 — inna osoba).
+Ekran skanera QR/NFC dla operatora wejścia nie jest częścią panelu web (usunięty, patrz W-009 w TASKS).
 
 Framework: React + Vite + React Router (W-001).
 
@@ -26,7 +26,7 @@ Konta testowe (hasło `demo1234`, są też przyciski na ekranie logowania):
 |---|---|
 | `mosir@demo.pl` | MOSiR |
 | `dyrektor@demo.pl` | Dyrektor (Szkoła Podstawowa nr 10) |
-| `operator@demo.pl` | Operator wejścia |
+| `operator@demo.pl` | Operator wejścia — nie ma panelu web, logowanie kończy się komunikatem |
 | `anna@demo.pl` | Mieszkaniec — można go dodać jako operatora |
 
 Prawdziwe API: uruchom z `VITE_USE_MOCKS=false`. Żądania `/api/...` serwer deweloperski przekazuje
@@ -38,16 +38,26 @@ wtedy do backendu pod `http://localhost:8080` (inny adres: `VITE_API_PROXY_TARGE
 |---|---|---|
 | `/login` | wszyscy | W-002 — logowanie, przekierowanie według roli |
 | `/activate` | dyrektor z tokenem | aktywacja konta dyrektora |
-| `/mosir` | MOSIR_ADMIN | W-003 placówki + token dyrektora, W-004 obiekty |
-| `/school` | SCHOOL_DIRECTOR | W-005 kalendarz, W-006 rezerwacje, W-007 operatorzy, W-008 serie firmowe |
-| `/operator` | operator, dyrektor, MOSiR | W-009 — zaślepka, robi inna osoba |
+| `/mosir` | MOSIR_ADMIN | pulpit (N-001), W-003 placówki + token dyrektora, W-004 obiekty, W-011 mapa |
+| `/school` | SCHOOL_DIRECTOR | pulpit (N-001), W-005 kalendarz, W-006 rezerwacje, W-007 operatorzy, W-008 serie firmowe |
 
-Mieszkaniec (USER) nie ma panelu web — dostaje komunikat, że ma używać aplikacji mobilnej.
+Mieszkaniec (USER) i operator wejścia (SCHOOL_OPERATOR) nie mają panelu web — dostają komunikat przy logowaniu.
+
+## Lokalizacja placówki
+
+W formularzu placówki nie wpisuje się współrzędnych. „Znajdź na mapie” (albo Enter w polu adresu) wyszukuje adres
+w Nominatim (OpenStreetMap, `src/lib/geocode.ts`) — przy kilku wynikach trzeba wybrać właściwy. Pinezkę można
+przeciągnąć albo kliknąć w mapę, żeby poprawić punkt. Format adresu: „ulica numer, miasto” (np. `ul. Narutowicza 4, Lublin`);
+skróty „ul.”/„al.”/„os.” są usuwane z zapytania (Nominatim ich nie rozumie), wyniki z innych miast są odrzucane, a gdy
+OpenStreetMap nie zna numeru budynku, pinezka trafia na samą ulicę. Zapytanie idzie tylko po kliknięciu (zasady Nominatim:
+maks. 1/s), więc wymaga internetu także w trybie mocków.
 
 ## Kalendarz i plan lekcji
 
 - Widok tygodnia 06:00–22:00 na pełnej wysokości — przewija się tylko strona, nagłówek z dniami zostaje u góry.
-  Przeciągnij myszą po kolumnie dnia, wybierz „Dostępny” / „Niedostępny” (z notatką) / „Wyczyść”, potem
+  Kliknięcie w blok albo przeciągnięcie po kolumnie dnia od razu otwiera okienko edycji: godziny od–do, status
+  (kolor: zielony „Dostępny” / czerwony „Niedostępny” z notatką), kopiowanie na inne dni tygodnia, „Wyczyść”.
+  Kalendarz pokazuje zmianę na żywo; konflikt z potwierdzoną rezerwacją blokuje „Zastosuj”. Na koniec
   „Zapisz zmiany”. Nieustawione godziny są zamknięte.
 - Każdy blok (ciągły przedział o tym samym statusie i notatce) ma uchwyt ⠿ i godziny. Złap za uchwyt i przeciągnij
   wyżej lub niżej, żeby przesunąć blok w tym samym dniu. Nie da się przesunąć dostępnego bloku z rezerwacją w środku
@@ -83,3 +93,4 @@ Mieszkaniec (USER) nie ma panelu web — dostaje komunikat, że ma używać apli
 6. **Brak w ARCHITECTURE.md:** `GET /schools/{id}/reservations?facilityId=&from=&to=` — lista rezerwacji placówki.
 7. `POST /schools/{id}/members` przyjmuje `{ email }` istniejącego konta.
 8. Kolizja serii firmowej: `409 { code: "RESERVATION_CONFLICT", message, conflicts: ["YYYY-MM-DD", ...] }`.
+9. **Brak w ARCHITECTURE.md:** `GET /admin/stats` i `GET /schools/{id}/stats?from=&to=&bucket=day|month` — pulpit (sposób liczenia: `src/lib/usageStats.ts`).

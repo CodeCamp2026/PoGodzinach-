@@ -15,13 +15,16 @@ export const FACILITY_TYPE_LABELS: Record<FacilityType, string> = {
 };
 
 // W-004: obiekty — lista, dodawanie do placówki, edycja, dezaktywacja.
-export function FacilitiesSection() {
+// Z `schoolId` pokazuje tylko obiekty tej szkoły (rozwinięty wiersz w zakładce „Placówki”)
+// i dodaje obiekty od razu do niej, bez wyboru placówki.
+export function FacilitiesSection({ schoolId, startAdding = false }: { schoolId?: string; startAdding?: boolean } = {}) {
   const load = useLoad(() => Promise.all([api.listAllFacilities(), api.listSchools()]), []);
-  const [schoolFilter, setSchoolFilter] = useState('');
-  const [editing, setEditing] = useState<Facility | 'new' | null>(null);
+  const [schoolFilter, setSchoolFilter] = useState(schoolId ?? '');
+  const [editing, setEditing] = useState<Facility | 'new' | null>(startAdding ? 'new' : null);
   const [actionError, setActionError] = useState<string | null>(null);
 
-  const [facilities, schools] = load.data ?? [[], []];
+  const [facilities, allSchools] = load.data ?? [[], []];
+  const schools = schoolId ? allSchools.filter((s) => s.id === schoolId) : allSchools;
   const schoolName = (id: string) => schools.find((s) => s.id === id)?.name ?? '—';
   const visible = facilities.filter((f) => !schoolFilter || f.schoolId === schoolFilter);
 
@@ -39,22 +42,24 @@ export function FacilitiesSection() {
   return (
     <section>
       <div className="section-header">
-        <h2>Obiekty</h2>
-        <label className="inline">
-          Placówka
-          <select value={schoolFilter} onChange={(e) => setSchoolFilter(e.target.value)}>
-            <option value="">Wszystkie</option>
-            {schools.map((s) => (
-              <option key={s.id} value={s.id}>{s.name}</option>
-            ))}
-          </select>
-        </label>
+        {schoolId ? <h3>Obiekty sportowe szkoły</h3> : <h2>Obiekty</h2>}
+        {!schoolId && (
+          <label className="inline">
+            Placówka
+            <select value={schoolFilter} onChange={(e) => setSchoolFilter(e.target.value)}>
+              <option value="">Wszystkie</option>
+              {schools.map((s) => (
+                <option key={s.id} value={s.id}>{s.name}</option>
+              ))}
+            </select>
+          </label>
+        )}
         <button type="button" onClick={() => setEditing('new')} disabled={schools.length === 0}>
           Dodaj obiekt
         </button>
       </div>
 
-      {editing && (
+      {editing && load.data && (
         <FacilityForm
           facility={editing === 'new' ? null : editing}
           schools={schools}
@@ -75,7 +80,7 @@ export function FacilitiesSection() {
             <tr>
               <th>Nazwa</th>
               <th>Typ</th>
-              <th>Placówka</th>
+              {!schoolId && <th>Placówka</th>}
               <th>Pojemność</th>
               <th>Status</th>
               <th />
@@ -84,14 +89,16 @@ export function FacilitiesSection() {
           <tbody>
             {visible.length === 0 && (
               <tr>
-                <td colSpan={6} className="muted">Brak obiektów.</td>
+                <td colSpan={schoolId ? 5 : 6} className="muted">
+                  {schoolId ? 'Ta szkoła nie ma jeszcze obiektów — dodaj pierwszy.' : 'Brak obiektów.'}
+                </td>
               </tr>
             )}
             {visible.map((f) => (
               <tr key={f.id} className={f.isActive ? '' : 'row-inactive'}>
                 <td>{f.name}</td>
                 <td>{FACILITY_TYPE_LABELS[f.type]}</td>
-                <td>{schoolName(f.schoolId)}</td>
+                {!schoolId && <td>{schoolName(f.schoolId)}</td>}
                 <td>{f.capacity ?? '—'}</td>
                 <td>{f.isActive ? <span className="badge badge-ok">aktywny</span> : <span className="badge">nieaktywny</span>}</td>
                 <td className="actions">
@@ -174,7 +181,7 @@ function FacilityForm({
       <h3>{facility ? `Edycja: ${facility.name}` : 'Nowy obiekt'}</h3>
       <label>
         Placówka *
-        <select value={schoolId} onChange={(e) => setSchoolId(e.target.value)} disabled={facility !== null}>
+        <select value={schoolId} onChange={(e) => setSchoolId(e.target.value)} disabled={facility !== null || schools.length === 1}>
           {schools.map((s) => (
             <option key={s.id} value={s.id}>{s.name}</option>
           ))}
