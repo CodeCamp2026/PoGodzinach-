@@ -1,5 +1,5 @@
 // MOCK — obiekty sportowe w Lublinie (3 szkoły, 6 obiektów). Usuwane przed demo.
-import { ApiError } from '../api/client';
+import { ApiError } from '../api/errors';
 import type { Facility } from '../api/types';
 import type { MockHandler } from './index';
 

@@ -1,21 +1,12 @@
 import { mockRequest } from '../mocks'; // MOCK
+import { ApiError, type HttpMethod } from './errors';
 import type { ApiErrorBody } from './types';
 
-/** Błąd API — `message` nadaje się do pokazania użytkownikowi. */
-export class ApiError extends Error {
-  constructor(
-    public readonly code: string,
-    message: string,
-    public readonly status?: number,
-  ) {
-    super(message);
-    this.name = 'ApiError';
-  }
-}
+export { ApiError };
 
 type QueryValue = string | number | boolean | undefined | null;
 
-export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+export type { HttpMethod };
 
 export type ApiOptions = {
   method?: HttpMethod;

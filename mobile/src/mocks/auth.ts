@@ -1,7 +1,7 @@
 // MOCK — logowanie bez backendu. Rola zależy od e-maila:
 // zawiera "operator" → SCHOOL_OPERATOR, "dyrektor" → SCHOOL_DIRECTOR, "admin" → MOSIR_ADMIN, reszta → USER.
 // Dowolne hasło. Token ma postać "mock:<email>", dzięki czemu /auth/me działa po restarcie aplikacji.
-import { ApiError } from '../api/client';
+import { ApiError } from '../api/errors';
 import type { AuthResponse, LoginRequest, RegisterRequest, Role, User } from '../api/types';
 import type { MockHandler } from './index';
 

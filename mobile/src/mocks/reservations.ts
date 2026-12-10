@@ -1,7 +1,7 @@
 // MOCK — dostępność i rezerwacje bez backendu (MOBILE-3). Dane trzymane w pamięci do restartu aplikacji.
 // Każdy dzień: AVAILABLE 15:00–21:00; pojutrze dodatkowo UNAVAILABLE 17:00–18:30.
 // „Zajęte” (busy) = rezerwacje CONFIRMED użytkownika (seed + utworzone w aplikacji) + cudze z OTHERS_BUSY.
-import { ApiError } from '../api/client';
+import { ApiError } from '../api/errors';
 import type {
   AccessTokenResponse,
   AvailabilitySlot,

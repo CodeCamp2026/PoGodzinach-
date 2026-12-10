@@ -1,6 +1,6 @@
 // MOCK — odpowiedzi testowe API, włączane przez EXPO_PUBLIC_USE_MOCKS=true w .env.
 // Cały katalog src/mocks/ jest usuwany przed demo.
-import { ApiError, type HttpMethod } from '../api/client';
+import { ApiError, type HttpMethod } from '../api/errors';
 import { accessHandlers } from './access';
 import { authHandlers } from './auth';
 import { facilityHandlers } from './facilities';
