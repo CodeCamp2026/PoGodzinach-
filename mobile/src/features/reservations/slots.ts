@@ -1,5 +1,5 @@
 // Siatka 30-minutowa dla jednego dnia — czyste funkcje bez UI.
-import type { AvailabilitySlot, Reservation } from '@/api/types';
+import type { AvailabilitySlot, BusyInterval } from '@/api/types';
 
 import { addDays, startOfDay } from './format';
 
@@ -22,20 +22,18 @@ function overlaps(aStart: Date, aEnd: Date, bStart: Date, bEnd: Date): boolean {
  * 30-minutowe sloty dnia `day`.
  * - brak przedziału AVAILABLE pokrywającego slot = `unavailable` (obiekt zamknięty),
  * - UNAVAILABLE wygrywa z AVAILABLE,
- * - nakładająca się rezerwacja CONFIRMED = `taken`,
+ * - nakładający się przedział zajęty (`busy` — potwierdzone rezerwacje kogokolwiek) = `taken`,
  * - slot, który już się zaczął = `unavailable`.
  * Puste sloty na początku i końcu dnia są obcinane; dzień bez dostępności zwraca [].
  */
 export function buildDaySlots(
   availability: AvailabilitySlot[],
-  reservations: Reservation[],
+  busy: BusyInterval[],
   day: Date,
   now: Date = new Date(),
 ): Slot[] {
   const ranges = availability.map((a) => ({ status: a.status, start: new Date(a.startsAt), end: new Date(a.endsAt) }));
-  const taken = reservations
-    .filter((r) => r.status === 'CONFIRMED')
-    .map((r) => ({ start: new Date(r.startsAt), end: new Date(r.endsAt) }));
+  const taken = busy.map((b) => ({ start: new Date(b.startsAt), end: new Date(b.endsAt) }));
 
   const slots: Slot[] = [];
   const dayEnd = addDays(day, 1);
