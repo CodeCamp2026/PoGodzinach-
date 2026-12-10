@@ -139,7 +139,7 @@ export type VerifyResponse = {
   granted: boolean;
   result: 'ACCESS_GRANTED' | 'ACCESS_DENIED';
   /** Pierwszy skan = ENTRY, drugi = EXIT (pole spoza ARCHITECTURE.md — do potwierdzenia z backendem). */
-  direction: AccessDirection;
+  direction?: AccessDirection;
   reason?: string;
   reservationId?: Uuid;
   facilityName?: string;
