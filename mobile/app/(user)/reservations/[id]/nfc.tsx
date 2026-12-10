@@ -4,7 +4,11 @@ import { Platform, StyleSheet, Text, View } from 'react-native';
 
 import { issueAccessToken } from '@/api/reservations';
 import { EmptyState, ErrorMessage, Loading, Screen, colors, errorMessage, fontSize, radius, spacing } from '@/components/ui';
+import { isNfcModuleAvailable } from '@/features/nfc/nfcModules';
 import { startSharingCredential } from '@/features/nfc/shareCredential';
+
+/** iOS i Expo Go nie mają modułów NFC/HCE — wtedy ekran tylko informuje i nie wydaje nowego tokenu. */
+const NFC_AVAILABLE = isNfcModuleAvailable();
 
 type State = { kind: 'starting' } | { kind: 'active'; validUntil: string } | { kind: 'error'; message: string };
 
@@ -22,7 +26,7 @@ export default function ReservationNfc() {
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    if (Platform.OS !== 'android' || !id) return;
+    if (!NFC_AVAILABLE || !id) return;
     let cancelled = false;
     let stop: (() => Promise<void>) | null = null;
 
@@ -52,11 +56,14 @@ export default function ReservationNfc() {
 
   const title = <Stack.Screen options={{ title: 'Wejście przez NFC' }} />;
 
-  if (Platform.OS !== 'android') {
+  if (!NFC_AVAILABLE) {
     return (
       <Screen>
         {title}
-        <EmptyState title="NFC dostępne tylko na Androidzie" description="Użyj kodu QR." />
+        <EmptyState
+          title={Platform.OS === 'android' ? 'NFC niedostępne w tej wersji aplikacji' : 'NFC dostępne tylko na Androidzie'}
+          description="Użyj kodu QR."
+        />
       </Screen>
     );
   }

@@ -2,10 +2,12 @@
 // Credentiale testowe:
 //   "demo-ok"      → 1. skan WEJŚCIE, 2. skan WYJŚCIE, kolejne → odmowa TOKEN_ALREADY_USED
 //   "demo-expired" → odmowa TOKEN_EXPIRED
+//   credential wydany przez mock POST /reservations/:id/access-token → jak "demo-ok"
 //   inny           → odmowa ACCESS_DENIED
 // Stan skanów trzymany w pamięci (resetuje się po przeładowaniu aplikacji).
 import type { VerifyRequest, VerifyResponse } from '../api/types';
 import type { MockHandler } from './index';
+import { issuedCredentials } from './reservations';
 
 // MOCK
 const scanCount = new Map<string, number>();
@@ -18,7 +20,8 @@ function denied(reason: string): VerifyResponse {
 // MOCK
 function verify({ credential }: VerifyRequest): VerifyResponse {
   if (credential === 'demo-expired') return denied('TOKEN_EXPIRED');
-  if (credential !== 'demo-ok') return denied('ACCESS_DENIED');
+  const isDemo = credential === 'demo-ok';
+  if (!isDemo && !issuedCredentials.has(credential)) return denied('ACCESS_DENIED');
 
   const count = (scanCount.get(credential) ?? 0) + 1;
   scanCount.set(credential, count);
@@ -30,7 +33,7 @@ function verify({ credential }: VerifyRequest): VerifyResponse {
     result: 'ACCESS_GRANTED',
     direction: count === 1 ? 'ENTRY' : 'EXIT',
     reservationId: '00000000-0000-0000-0000-0000000000r1',
-    facilityName: 'Boisko Orlik (test)',
+    facilityName: isDemo ? 'Boisko Orlik (test)' : undefined,
     validUntil,
   };
 }

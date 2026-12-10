@@ -139,6 +139,9 @@ function overlaps(aStart: Date, aEnd: Date, bStart: Date, bEnd: Date): boolean {
   return aStart < bEnd && aEnd > bStart;
 }
 
+// MOCK — credentiale wydane przez POST /reservations/:id/access-token; czyta je mock /access/verify (MOBILE-4).
+export const issuedCredentials = new Set<string>();
+
 // MOCK
 export const reservationHandlers: MockHandler[] = [
   {
@@ -194,8 +197,10 @@ export const reservationHandlers: MockHandler[] = [
       if (reservation.status !== 'CONFIRMED') {
         throw new ApiError('RESERVATION_NOT_ACTIVE', 'Rezerwacja nie jest aktywna.', 409);
       }
+      const credential = `${randomId()}${randomId()}`.replace(/-/g, '');
+      issuedCredentials.add(credential); // MOCK
       return {
-        credential: `${randomId()}${randomId()}`.replace(/-/g, ''),
+        credential,
         validFrom: toLocalIso(new Date(new Date(reservation.startsAt).getTime() - 15 * 60 * 1000)),
         validUntil: reservation.endsAt,
       };

@@ -1,16 +1,20 @@
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Linking, Platform, StyleSheet, Text, View } from 'react-native';
+import { Linking, StyleSheet, Text, View } from 'react-native';
 
 import { verifyAccess } from '@/api/access';
 import type { AccessMethod } from '@/api/types';
 import { Button, EmptyState, ErrorMessage, Loading, Screen, colors, errorMessage, fontSize, spacing } from '@/components/ui';
+import { isNfcModuleAvailable } from '@/features/nfc/nfcModules';
 import { cancelReadCredential, readCredential } from '@/features/nfc/readCredential';
 import { VerifyResult, type VerifyOutcome } from '@/features/operator/VerifyResult';
 
 /** Ten sam kod nie jest wysyłany ponownie przez 3 s (kamera zgłasza kod wiele razy na sekundę). */
 const SAME_CODE_COOLDOWN_MS = 3000;
+
+/** W Expo Go i na iOS nie ma modułu NFC — przycisk „Odczytaj NFC” jest wtedy ukryty. */
+const NFC_AVAILABLE = isNfcModuleAvailable();
 
 export default function OperatorScan() {
   const { facilityId, facilityName } = useLocalSearchParams<{ facilityId?: string; facilityName?: string }>();
@@ -129,7 +133,7 @@ export default function OperatorScan() {
           <>
             <Text style={styles.hint}>Skieruj aparat na kod QR mieszkańca.</Text>
             {nfcError && <ErrorMessage message={nfcError} />}
-            {Platform.OS === 'android' && <Button title="Odczytaj NFC" onPress={() => void readNfc()} />}
+            {NFC_AVAILABLE && <Button title="Odczytaj NFC" onPress={() => void readNfc()} />}
             <Button title="Zmień obiekt" variant="secondary" onPress={() => router.back()} />
           </>
         )}
