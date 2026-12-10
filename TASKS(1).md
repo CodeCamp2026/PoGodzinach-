@@ -72,7 +72,7 @@ Pracujemy równolegle w czterech obszarach. Backend Core oraz Reservations & Acc
 
 | ID | Zadanie | Priorytet | Właściciel | Status |
 |---|---|---|---|---|
-| B-010 | Model i migracja `schools` | P0 | Osoba 1 | TODO |
+| B-010 | Model i migracja `schools` | P0 | Osoba 1 | DONE |
 | B-011 | Model i migracja `facilities` | P0 | Osoba 1 | TODO |
 | B-012 | Endpointy CRUD placówek dla MOSiR | P0 | Osoba 1 | TODO |
 | B-013 | Endpointy CRUD/dezaktywacji obiektów dla MOSiR | P0 | Osoba 1 | TODO |
