@@ -30,3 +30,14 @@ data class UserInfo(
     val role: String,
     val schoolId: String? = null
 )
+
+@Serializable
+data class AuthResponse(
+    val token: String,
+    val user: UserInfo
+)
+
+@Serializable
+data class StatusResponse(
+    val status: String
+)

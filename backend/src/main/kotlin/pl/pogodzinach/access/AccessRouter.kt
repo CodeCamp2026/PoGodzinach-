@@ -42,7 +42,7 @@ class AccessRouter(
             get("/access/my-tokens") {
                 val auth = requireAuthenticatedUser(call) ?: return@get
                 val tokens = accessService.listMyTokens(auth.userId)
-                call.respond(HttpStatusCode.OK, mapOf("items" to tokens))
+                call.respond(HttpStatusCode.OK, AccessTokenListResponse(items = tokens))
             }
 
             post("/access/verify") {

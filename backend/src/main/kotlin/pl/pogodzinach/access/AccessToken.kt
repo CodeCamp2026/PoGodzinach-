@@ -34,6 +34,11 @@ data class AccessTokenInfo(
 )
 
 @Serializable
+data class AccessTokenListResponse(
+    val items: List<AccessTokenInfo>
+)
+
+@Serializable
 data class VerifyAccessRequest(
     val credential: String,
     val method: String,

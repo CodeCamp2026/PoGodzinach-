@@ -7,6 +7,8 @@ import io.ktor.server.routing.*
 import io.ktor.http.HttpStatusCode
 import pl.pogodzinach.error.ApiError
 import pl.pogodzinach.schools.SchoolMembershipRepository
+import pl.pogodzinach.users.AuthResponse
+import pl.pogodzinach.users.StatusResponse
 import pl.pogodzinach.users.User
 import pl.pogodzinach.users.UserCredentials
 import pl.pogodzinach.users.UserInfo
@@ -47,7 +49,7 @@ class AuthRouter(
                     )
                 )
                 val token = authService.createSession(created.id!!)
-                call.respond(HttpStatusCode.Created, mapOf("token" to token, "user" to toUserInfo(created)))
+                call.respond(HttpStatusCode.Created, AuthResponse(token = token, user = toUserInfo(created)))
             }
 
             post("/login") {
@@ -58,10 +60,7 @@ class AuthRouter(
                     return@post
                 }
                 val token = authService.createSession(user.id!!)
-                call.respond(
-                    HttpStatusCode.OK,
-                    mapOf("token" to token, "user" to toUserInfo(user))
-                )
+                call.respond(HttpStatusCode.OK, AuthResponse(token = token, user = toUserInfo(user)))
             }
 
             post("/logout") {
@@ -71,7 +70,7 @@ class AuthRouter(
                     return@post
                 }
                 authService.removeSession(token)
-                call.respond(HttpStatusCode.OK, mapOf("status" to "logged out"))
+                call.respond(HttpStatusCode.OK, StatusResponse(status = "logged out"))
             }
 
             get("/me") {
