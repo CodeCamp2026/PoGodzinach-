@@ -25,6 +25,7 @@ dependencies {
 
     implementation("org.postgresql:postgresql:42.7.3")
     implementation("org.flywaydb:flyway-core:10.2.0")
+    implementation("org.flywaydb:flyway-database-postgresql:10.2.0")
     implementation("com.zaxxer:HikariCP:5.0.1")
 
     implementation("ch.qos.logback:logback-classic:1.5.6")
