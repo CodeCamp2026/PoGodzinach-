@@ -39,6 +39,11 @@ function cleanQuery(query: Record<string, QueryValue> = {}): Record<string, stri
   return result;
 }
 
+/** Po tylu ms żądanie jest przerywane i traktowane jak brak połączenia. */
+const REQUEST_TIMEOUT_MS = 15_000;
+
+const networkError = () => new ApiError('NETWORK_ERROR', 'Brak połączenia z serwerem.');
+
 function buildUrl(path: string, query: Record<string, string>): string {
   const params = Object.entries(query).map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`);
   return `${API_URL}/api/v1${path}${params.length > 0 ? `?${params.join('&')}` : ''}`;
@@ -68,15 +73,23 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<T>
   const sentToken = authToken;
   if (sentToken) headers.Authorization = `Bearer ${sentToken}`;
 
+  // Timeout obejmuje też czytanie treści — wolny tunel potrafi zawiesić odpowiedź w połowie.
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   let response: Response;
+  let text: string;
   try {
     response = await fetch(buildUrl(path, query), {
       method,
       headers,
       body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+      signal: controller.signal,
     });
+    text = response.status === 204 ? '' : await response.text();
   } catch {
-    throw new ApiError('NETWORK_ERROR', 'Brak połączenia z serwerem.');
+    throw networkError();
+  } finally {
+    clearTimeout(timeout);
   }
 
   if (response.status === 401 && sentToken) {
@@ -87,7 +100,6 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<T>
     return undefined as T;
   }
 
-  const text = await response.text();
   let data: unknown = null;
   if (text) {
     try {
