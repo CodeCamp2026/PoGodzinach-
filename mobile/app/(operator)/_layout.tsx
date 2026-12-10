@@ -4,7 +4,7 @@ import { Pressable, Text } from 'react-native';
 import { useAuth } from '@/auth/AuthProvider';
 import { colors, fontSize } from '@/components/ui';
 
-// Operator wejścia widzi wyłącznie skaner (app/(operator)/scanner.tsx — MOBILE-4). Bez zakładek.
+// Operator wejścia widzi wyłącznie ekrany kontroli wejścia (MOBILE-4: index = wybór obiektu, scan = skaner). Bez zakładek.
 export default function OperatorLayout() {
   const { logout } = useAuth();
 
@@ -18,7 +18,8 @@ export default function OperatorLayout() {
         ),
       }}
     >
-      <Stack.Screen name="scanner" options={{ title: 'Kontrola wejścia' }} />
+      <Stack.Screen name="index" options={{ title: 'Kontrola wejścia' }} />
+      <Stack.Screen name="scan" options={{ title: 'Skanowanie' }} />
     </Stack>
   );
 }

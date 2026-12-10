@@ -28,7 +28,7 @@ export default function Index() {
 
   if (!user) return <Redirect href="/login" />;
   if (user.role === 'USER') return <Redirect href="/map" />;
-  if (user.role === 'SCHOOL_OPERATOR') return <Redirect href="/scanner" />;
+  if (user.role === 'SCHOOL_OPERATOR') return <Redirect href="/(operator)" />;
 
   // SCHOOL_DIRECTOR i MOSIR_ADMIN pracują w panelu web.
   return (
