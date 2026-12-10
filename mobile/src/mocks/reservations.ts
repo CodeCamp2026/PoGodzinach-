@@ -3,6 +3,7 @@
 // „Zajęte” (busy) = rezerwacje CONFIRMED użytkownika (seed + utworzone w aplikacji) + cudze z OTHERS_BUSY.
 import { ApiError } from '../api/errors';
 import type {
+  AccessEventList,
   AccessTokenResponse,
   AvailabilitySlot,
   BusyInterval,
@@ -203,5 +204,10 @@ export const reservationHandlers: MockHandler[] = [
         validUntil: reservation.endsAt,
       };
     },
+  },
+  {
+    method: 'GET',
+    path: '/access/my-history',
+    handle: (): AccessEventList => ({ items: [] }), // MOCK — mock check-in nie zapisuje zdarzeń
   },
 ];

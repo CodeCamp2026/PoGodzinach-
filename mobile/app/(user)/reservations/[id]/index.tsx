@@ -2,8 +2,9 @@ import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router
 import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
+import { getMyAccessHistory } from '@/api/access';
 import { cancelReservation, getReservation } from '@/api/reservations';
-import type { Reservation } from '@/api/types';
+import type { AccessEvent, Reservation } from '@/api/types';
 import {
   Badge,
   Button,
@@ -16,6 +17,7 @@ import {
   radius,
   spacing,
 } from '@/components/ui';
+import { reasonText } from '@/features/access/reasons';
 import { formatDate, formatPrice, formatTime, STATUS_LABELS, TYPE_LABELS } from '@/features/reservations/format';
 import { QrIcon } from '@/features/reservations/QrIcon';
 
@@ -28,6 +30,20 @@ function Row({ label, value, accent = false }: { label: string; value: string; a
   );
 }
 
+function EventRow({ event }: { event: AccessEvent }) {
+  const granted = event.result === 'GRANTED';
+  return (
+    <View style={styles.row}>
+      <Text style={styles.label}>
+        {formatTime(event.createdAt)} · {event.direction === 'ENTRY' ? 'Wejście' : 'Wyjście'}
+      </Text>
+      <Text style={[styles.value, granted ? styles.valueAccent : styles.valueDenied]}>
+        {granted ? 'Przyznano' : reasonText(event.reason ?? undefined)}
+      </Text>
+    </View>
+  );
+}
+
 export default function ReservationDetailsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const [reservation, setReservation] = useState<Reservation | null>(null);
@@ -35,15 +51,29 @@ export default function ReservationDetailsScreen() {
   const [confirming, setConfirming] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [cancelError, setCancelError] = useState<string | null>(null);
+  const [events, setEvents] = useState<AccessEvent[] | null>(null);
+  const [historyError, setHistoryError] = useState<string | null>(null);
+
+  const loadHistory = useCallback(async () => {
+    setHistoryError(null);
+    try {
+      const { items } = await getMyAccessHistory();
+      // Backend zwraca historię całego konta, od najnowszych — zostawiamy tę rezerwację, chronologicznie.
+      setEvents(items.filter((e) => e.reservationId === id).reverse());
+    } catch (e) {
+      setHistoryError(errorMessage(e));
+    }
+  }, [id]);
 
   const load = useCallback(async () => {
     setLoadError(null);
+    loadHistory();
     try {
       setReservation(await getReservation(id));
     } catch (e) {
       setLoadError(errorMessage(e));
     }
-  }, [id]);
+  }, [id, loadHistory]);
 
   useFocusEffect(
     useCallback(() => {
@@ -101,6 +131,23 @@ export default function ReservationDetailsScreen() {
 
       {loadError && <ErrorMessage message={loadError} onRetry={load} />}
 
+      <View style={styles.history}>
+        <Text style={styles.sectionTitle}>WEJŚCIA I WYJŚCIA</Text>
+        {historyError ? (
+          <ErrorMessage message={historyError} onRetry={loadHistory} />
+        ) : events === null ? (
+          <Loading />
+        ) : events.length === 0 ? (
+          <Text style={styles.label}>Jeszcze nie było wejścia ani wyjścia.</Text>
+        ) : (
+          <View style={styles.card}>
+            {events.map((event) => (
+              <EventRow key={event.id} event={event} />
+            ))}
+          </View>
+        )}
+      </View>
+
       <View style={styles.actions}>
         {canShowCode && (
           <Button title="Wejście / wyjście" icon={<QrIcon />} onPress={() => router.push(`/reservations/${id}/qr`)} />
@@ -140,6 +187,9 @@ const styles = StyleSheet.create({
   label: { fontSize: fontSize.body, color: colors.textMuted },
   value: { flexShrink: 1, textAlign: 'right', fontSize: fontSize.body, fontWeight: '600', color: colors.text },
   valueAccent: { fontWeight: '700', color: colors.greenInk },
+  valueDenied: { color: colors.redStrong },
+  history: { gap: spacing.sm },
+  sectionTitle: { fontSize: fontSize.sm, fontWeight: '700', color: colors.textMuted, letterSpacing: 0.5 },
   actions: { marginTop: 'auto', gap: spacing.sm },
   confirm: {
     flexDirection: 'row',
