@@ -1,0 +1,132 @@
+#!/usr/bin/env bash
+# Uruchamia całe środowisko developerskie: PostgreSQL, backend oraz web/mobile (jeśli są zainicjalizowane).
+# Użycie: ./start.sh [--docker|--gradle]
+set -euo pipefail
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$ROOT_DIR"
+
+DB_SERVICE="postgres"
+DB_USER="${POSTGRES_USER:-pogodzinach}"
+DB_NAME="${POSTGRES_DB:-pogodzinach}"
+BACKEND_URL="http://localhost:8080"
+BACKEND_MODE="gradle"
+CHILD_PIDS=()
+
+log() { printf '\033[1;34m[start]\033[0m %s\n' "$*"; }
+warn() { printf '\033[1;33m[start]\033[0m %s\n' "$*" >&2; }
+fail() { printf '\033[1;31m[start]\033[0m %s\n' "$*" >&2; exit 1; }
+
+usage() {
+  cat <<'EOF'
+Uruchamia całe środowisko developerskie.
+
+Opcje:
+  --gradle   backend przez Gradle (domyślnie, wymaga Javy 21+)
+  --docker   backend w kontenerze (docker compose)
+  -h, --help pokazuje tę pomoc
+
+Bez opcji: jeśli Java jest dostępna, backend startuje przez Gradle,
+w przeciwnym razie automatycznie w Dockerze.
+
+Zatrzymanie: Ctrl+C. PostgreSQL zostaje uruchomiony w tle;
+zatrzymasz go przez: docker compose down
+EOF
+}
+
+for arg in "$@"; do
+  case "$arg" in
+    --docker) BACKEND_MODE="docker" ;;
+    --gradle) BACKEND_MODE="gradle" ;;
+    -h|--help) usage; exit 0 ;;
+    *) warn "Nieznana opcja: $arg"; usage; exit 1 ;;
+  esac
+done
+
+cleanup() {
+  trap - EXIT INT TERM
+  if ((${#CHILD_PIDS[@]} > 0)); then
+    log "Zatrzymuję procesy uruchomione przez skrypt..."
+    for pid in "${CHILD_PIDS[@]}"; do
+      kill "$pid" 2>/dev/null || true
+    done
+    wait 2>/dev/null || true
+  fi
+}
+trap cleanup EXIT INT TERM
+
+# --- Wymagania ---
+command -v docker >/dev/null 2>&1 || fail "Nie znaleziono Dockera. Zainstaluj Docker i uruchom go."
+docker compose version >/dev/null 2>&1 || fail "Nie znaleziono 'docker compose' (plugin Compose)."
+docker info >/dev/null 2>&1 || fail "Docker nie jest uruchomiony. Uruchom Docker Desktop / daemon i spróbuj ponownie."
+
+if [[ "$BACKEND_MODE" == "gradle" ]] && ! command -v java >/dev/null 2>&1; then
+  warn "Nie znaleziono Javy — backend zostanie uruchomiony w Dockerze."
+  BACKEND_MODE="docker"
+fi
+
+# --- PostgreSQL ---
+log "Uruchamiam PostgreSQL (docker compose)..."
+docker compose up -d "$DB_SERVICE"
+
+log "Czekam na gotowość PostgreSQL..."
+db_ready=0
+for _ in $(seq 1 60); do
+  if docker compose exec -T "$DB_SERVICE" pg_isready -U "$DB_USER" -d "$DB_NAME" >/dev/null 2>&1; then
+    db_ready=1
+    break
+  fi
+  sleep 1
+done
+if [[ "$db_ready" -ne 1 ]]; then
+  fail "PostgreSQL nie wystartował w 60 s. Sprawdź: docker compose logs $DB_SERVICE"
+fi
+
+# --- Web / mobile (uruchamiane, gdy projekt Node istnieje) ---
+start_node_app() {
+  local dir="$1"
+  local name="$2"
+  local script="start"
+
+  if [[ ! -f "$dir/package.json" ]]; then
+    log "Pomijam $name — brak $dir/package.json (projekt jeszcze nie zainicjalizowany)."
+    return
+  fi
+  if ! command -v npm >/dev/null 2>&1; then
+    warn "Pomijam $name — nie znaleziono npm."
+    return
+  fi
+  if grep -Eq '"dev"[[:space:]]*:' "$dir/package.json"; then
+    script="dev"
+  fi
+  if [[ ! -d "$dir/node_modules" ]]; then
+    log "Instaluję zależności $name..."
+    (cd "$dir" && npm install)
+  fi
+
+  log "Uruchamiam $name (npm run $script)..."
+  (cd "$dir" && exec npm run "$script") &
+  CHILD_PIDS+=("$!")
+}
+
+start_node_app "web" "panel web"
+start_node_app "mobile" "aplikacja mobilna"
+
+# --- Backend ---
+log "Backend: $BACKEND_URL (tryb: $BACKEND_MODE)"
+log "Health check: $BACKEND_URL/health"
+log "PostgreSQL: localhost:5432 (baza: $DB_NAME, użytkownik: $DB_USER)"
+
+if [[ "$BACKEND_MODE" == "docker" ]]; then
+  # Zatrzymaj ewentualny stary kontener backendu, żeby nie kolidował z portem 8080.
+  docker compose stop backend >/dev/null 2>&1 || true
+  log "Buduję i uruchamiam backend w Dockerze..."
+  docker compose up -d --build backend
+  log "Backend działa w kontenerze. Ctrl+C kończy podgląd logów."
+  log "Zatrzymanie kontenerów: docker compose down"
+  docker compose logs -f backend
+else
+  # Kontener backendu z poprzedniego uruchomienia blokowałby port 8080.
+  docker compose stop backend >/dev/null 2>&1 || true
+  (cd backend && exec ./gradlew run --console=plain)
+fi
