@@ -1,3 +1,4 @@
+import { mockRequest } from '../mocks'; // MOCK
 import type { ApiErrorBody } from './types';
 
 /** Błąd API — `message` nadaje się do pokazania użytkownikowi. */
@@ -14,13 +15,16 @@ export class ApiError extends Error {
 
 type QueryValue = string | number | boolean | undefined | null;
 
+export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+
 export type ApiOptions = {
-  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  method?: HttpMethod;
   body?: unknown;
   query?: Record<string, QueryValue>;
 };
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL;
+const USE_MOCKS = process.env.EXPO_PUBLIC_USE_MOCKS === 'true'; // MOCK
 
 // Token trzymany w pamięci; trwały zapis (SecureStore) obsługuje src/auth.
 let authToken: string | null = null;
@@ -35,15 +39,17 @@ export function setUnauthorizedHandler(handler: (() => void) | null): void {
   onUnauthorized = handler;
 }
 
-function buildUrl(path: string, query?: Record<string, QueryValue>): string {
-  let url = `${API_URL}/api/v1${path}`;
-  if (query) {
-    const params = Object.entries(query)
-      .filter(([, value]) => value !== undefined && value !== null && value !== '')
-      .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(String(value))}`);
-    if (params.length > 0) url += `?${params.join('&')}`;
+function cleanQuery(query: Record<string, QueryValue> = {}): Record<string, string> {
+  const result: Record<string, string> = {};
+  for (const [key, value] of Object.entries(query)) {
+    if (value !== undefined && value !== null && value !== '') result[key] = String(value);
   }
-  return url;
+  return result;
+}
+
+function buildUrl(path: string, query: Record<string, string>): string {
+  const params = Object.entries(query).map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`);
+  return `${API_URL}/api/v1${path}${params.length > 0 ? `?${params.join('&')}` : ''}`;
 }
 
 function isApiErrorBody(value: unknown): value is ApiErrorBody {
@@ -56,6 +62,11 @@ function isApiErrorBody(value: unknown): value is ApiErrorBody {
 }
 
 export async function api<T>(path: string, options: ApiOptions = {}): Promise<T> {
+  const method = options.method ?? 'GET';
+  const query = cleanQuery(options.query);
+
+  if (USE_MOCKS) return (await mockRequest(method, path, options.body, query, authToken)) as T; // MOCK
+
   if (!API_URL) {
     throw new ApiError('CONFIG_ERROR', 'Brak EXPO_PUBLIC_API_URL w pliku .env.');
   }
@@ -67,8 +78,8 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<T>
 
   let response: Response;
   try {
-    response = await fetch(buildUrl(path, options.query), {
-      method: options.method ?? 'GET',
+    response = await fetch(buildUrl(path, query), {
+      method,
       headers,
       body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
     });

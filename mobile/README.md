@@ -24,7 +24,7 @@ W `.env` ustaw adres backendu widoczny z telefonu (IP laptopa w tej samej sieci 
 EXPO_PUBLIC_API_URL=http://192.168.1.23:8080
 ```
 
-`EXPO_PUBLIC_MOCK_ROLE` (tymczasowe, do pracy bez backendu): `USER` albo `SCHOOL_OPERATOR` — logowanie dowolnymi danymi wpuszcza z tą rolą. Przy prawdziwym backendzie zostaw puste.
+`EXPO_PUBLIC_USE_MOCKS=true` (tymczasowe, do pracy bez backendu) — klient API bierze odpowiedzi z `src/mocks/` zamiast z serwera. Logowanie dowolnym hasłem; e-mail z „operator” → operator, z „dyrektor”/„admin” → komunikat o panelu web, reszta → mieszkaniec. Przy prawdziwym backendzie: `false`.
 
 Po zmianie `.env` zrestartuj `npx expo start`.
 
