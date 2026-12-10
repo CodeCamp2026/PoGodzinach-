@@ -25,18 +25,16 @@ z katalogu głównego:
 docker compose up -d postgres backend
 ```
 
-Migracja `V14__seed_demo_data.sql` zakłada konta demo i przykładowe dane (szkoły, obiekty, dostępność,
-rezerwacje, serie firmowe). Hasło wszystkich kont: `demo1234`.
+Przykładowy katalog Lublina importuj ręcznie wyłącznie do lokalnej bazy, według instrukcji
+z `backend/README.md`. Dane szkół i obiektów nie ustawiają dostępności ani rezerwacji.
+Konta demo mają hasło `demo1234`:
 
 | Email | Rola |
 |---|---|
 | `mosir@demo.pl` | MOSiR |
-| `dyrektor@demo.pl` | Dyrektor (Szkoła Podstawowa nr 1) |
-| `dyrektor2@demo.pl` | Dyrektor (Liceum Ogólnokształcące nr 2) |
-| `operator@demo.pl` | Operator wejścia — nie ma panelu web, logowanie kończy się komunikatem |
-| `mieszkaniec@demo.pl`, `mieszkaniec2@demo.pl` | Mieszkańcy — można ich dodać jako operatorów |
-
-Dane demo są liczone względem `current_date` w chwili wykonania migracji.
+| `dyrektor@demo.pl` | Dyrektor — panel placówki |
+| `operator@demo.pl` | Operator wejścia — aplikacja mobilna |
+| `anna@demo.pl` | Mieszkaniec — aplikacja mobilna |
 
 ## Ekrany
 

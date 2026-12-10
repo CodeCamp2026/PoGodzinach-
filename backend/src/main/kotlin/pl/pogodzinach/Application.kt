@@ -78,7 +78,7 @@ fun Application.module() {
     installErrorHandler()
 
     val dbConfig = DatabaseConfig(
-        url = System.getenv("DATABASE_URL") ?: "jdbc:postgresql://localhost:5432/pogodzinach",
+        url = System.getenv("DATABASE_URL") ?: "jdbc:postgresql://localhost:5433/pogodzinach",
         username = System.getenv("DATABASE_USERNAME") ?: "pogodzinach",
         password = System.getenv("DATABASE_PASSWORD") ?: "pogodzinach"
     )
@@ -163,7 +163,9 @@ fun Application.module() {
     val reservationSeriesRouter = ReservationSeriesRouter(
         ReservationSeriesService(dataSource),
         authService,
-        userRepository
+        userRepository,
+        facilityRepository,
+        membershipRepository
     )
 
     // N-001: statystyki wykorzystania (MOSiR i placówka)

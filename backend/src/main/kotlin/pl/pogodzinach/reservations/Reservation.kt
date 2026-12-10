@@ -24,7 +24,9 @@ data class Reservation(
     val status: ReservationStatus = ReservationStatus.CONFIRMED,
     val createdBy: UUID,
     val createdAt: Instant? = null,
-    val updatedAt: Instant? = null
+    val updatedAt: Instant? = null,
+    val ownerName: String? = null,
+    val companyName: String? = null
 )
 
 @Serializable
@@ -49,7 +51,9 @@ data class ReservationResponse(
     val participantsCount: Int,
     val price: String,
     val status: String,
-    val createdAt: String?
+    val createdAt: String?,
+    val ownerName: String? = null,
+    val companyName: String? = null
 ) {
     companion object {
         fun from(reservation: Reservation): ReservationResponse = ReservationResponse(
@@ -63,7 +67,9 @@ data class ReservationResponse(
             participantsCount = reservation.participantsCount,
             price = reservation.price.setScale(2).toPlainString(),
             status = reservation.status.name,
-            createdAt = reservation.createdAt?.toString()
+            createdAt = reservation.createdAt?.toString(),
+            ownerName = reservation.ownerName,
+            companyName = reservation.companyName
         )
     }
 }

@@ -12,7 +12,14 @@ export default defineConfig({
     // Podgląd przez szybki tunel Cloudflare (cloudflared tunnel --url ...).
     allowedHosts: ['.trycloudflare.com'],
     proxy: {
-      '/api': apiTarget,
+      '/api': {
+        target: apiTarget,
+        // Frontend and API share the Vite origin in development, so CORS is
+        // not needed here. Drop the browser Origin before proxying to Ktor.
+        configure: (proxy) => {
+          proxy.on('proxyReq', (proxyReq) => proxyReq.removeHeader('origin'));
+        },
+      },
     },
   },
 });
