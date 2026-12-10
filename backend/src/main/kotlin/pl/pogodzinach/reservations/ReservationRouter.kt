@@ -1,0 +1,43 @@
+package pl.pogodzinach.reservations
+
+import io.ktor.http.HttpStatusCode
+import io.ktor.server.application.call
+import io.ktor.server.request.receive
+import io.ktor.server.response.respond
+import io.ktor.server.routing.Route
+import io.ktor.server.routing.post
+import io.ktor.server.routing.route
+import pl.pogodzinach.auth.AuthService
+import pl.pogodzinach.auth.sessionUserId
+import pl.pogodzinach.error.ApiError
+import pl.pogodzinach.users.UserRepository
+
+class ReservationRouter(
+    private val authService: AuthService,
+    private val userRepository: UserRepository,
+    private val reservationService: ReservationService
+) {
+    fun Route.reservationRoutes() {
+        route("/api/v1/reservations") {
+            post {
+                val userId = call.sessionUserId(authService)
+                if (userId == null) {
+                    call.respond(HttpStatusCode.Unauthorized, ApiError("UNAUTHORIZED", "Brak sesji lub wygasły token"))
+                    return@post
+                }
+                val user = userRepository.findById(userId)
+                if (user == null || user.systemRole != "USER") {
+                    call.respond(
+                        HttpStatusCode.Forbidden,
+                        ApiError("FORBIDDEN", "Rezerwację może utworzyć tylko użytkownik")
+                    )
+                    return@post
+                }
+
+                val request = call.receive<CreateReservationRequest>()
+                val created = reservationService.createReservation(userId, request)
+                call.respond(HttpStatusCode.Created, ReservationResponse.from(created))
+            }
+        }
+    }
+}

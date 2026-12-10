@@ -4,6 +4,7 @@ import java.sql.Connection
 import java.sql.PreparedStatement
 import java.sql.ResultSet
 import java.sql.Types
+import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import java.util.UUID
@@ -14,6 +15,8 @@ class ReservationRepository(private val dataSource: DataSource) {
     fun create(reservation: Reservation): Reservation {
         val conn = dataSource.connection
         try {
+            ensureAvailable(conn, reservation.facilityId, reservation.startsAt, reservation.endsAt)
+            ensureNoConflict(conn, reservation.facilityId, reservation.startsAt, reservation.endsAt)
             return insert(conn, reservation)
         } finally {
             conn.close()
@@ -45,6 +48,48 @@ class ReservationRepository(private val dataSource: DataSource) {
             return result
         } finally {
             conn.close()
+        }
+    }
+
+    /**
+     * Rezerwacja musi mieścić się w przedziałach AVAILABLE i nie może przecinać
+     * żadnego przedziału UNAVAILABLE. Brak slotu oznacza domyślnie niedostępność.
+     */
+    private fun ensureAvailable(conn: Connection, facilityId: UUID, startsAt: Instant, endsAt: Instant) {
+        val ps = conn.prepareStatement(
+            "SELECT status, starts_at, ends_at FROM availability_slots " +
+                "WHERE facility_id = ? AND starts_at < ? AND ends_at > ?"
+        )
+        ps.setObject(1, facilityId)
+        ps.setObject(2, OffsetDateTime.ofInstant(endsAt, ZoneOffset.UTC))
+        ps.setObject(3, OffsetDateTime.ofInstant(startsAt, ZoneOffset.UTC))
+        val rs = ps.executeQuery()
+        val available = mutableListOf<Pair<Instant, Instant>>()
+        while (rs.next()) {
+            val status = rs.getString("status")
+            val slotStart = rs.getTimestamp("starts_at").toInstant()
+            val slotEnd = rs.getTimestamp("ends_at").toInstant()
+            if (status == "UNAVAILABLE") {
+                throw IllegalStateException("Wybrany termin jest niedostępny")
+            }
+            if (status == "AVAILABLE") available += slotStart to slotEnd
+        }
+        if (!AvailabilityCoverage.isFullyCovered(available, startsAt, endsAt)) {
+            throw IllegalStateException("Wybrany termin nie jest dostępny")
+        }
+    }
+
+    private fun ensureNoConflict(conn: Connection, facilityId: UUID, startsAt: Instant, endsAt: Instant) {
+        val ps = conn.prepareStatement(
+            "SELECT 1 FROM reservations " +
+                "WHERE facility_id = ? AND status = 'CONFIRMED' AND starts_at < ? AND ends_at > ? LIMIT 1"
+        )
+        ps.setObject(1, facilityId)
+        ps.setObject(2, OffsetDateTime.ofInstant(endsAt, ZoneOffset.UTC))
+        ps.setObject(3, OffsetDateTime.ofInstant(startsAt, ZoneOffset.UTC))
+        val rs = ps.executeQuery()
+        if (rs.next()) {
+            throw IllegalStateException("Termin jest już zarezerwowany")
         }
     }
 

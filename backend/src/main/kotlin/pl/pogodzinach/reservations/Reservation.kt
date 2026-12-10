@@ -27,6 +27,16 @@ data class Reservation(
 )
 
 @Serializable
+data class CreateReservationRequest(
+    val facilityId: String,
+    val type: String = "INDIVIDUAL",
+    val startsAt: String,
+    val endsAt: String,
+    val participantsCount: Int = 1
+    // Celowo brak pola `price`: cena jest zawsze ustawiana przez backend na 0.00.
+)
+
+@Serializable
 data class ReservationResponse(
     val id: String,
     val facilityId: String,
