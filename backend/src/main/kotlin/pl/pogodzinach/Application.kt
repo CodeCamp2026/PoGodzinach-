@@ -13,6 +13,8 @@ import pl.pogodzinach.auth.AuthService
 import pl.pogodzinach.db.DatabaseConfig
 import pl.pogodzinach.db.configureDatabase
 import pl.pogodzinach.error.installErrorHandler
+import pl.pogodzinach.facilities.AdminFacilityRouter
+import pl.pogodzinach.facilities.FacilityRepository
 import pl.pogodzinach.schools.AdminSchoolRouter
 import pl.pogodzinach.schools.SchoolRepository
 import pl.pogodzinach.users.UserRepository
@@ -39,11 +41,14 @@ fun Application.module() {
     val authRouter = AuthRouter(authService, userRepository)
 
     val schoolRepository = SchoolRepository(dataSource)
+    val facilityRepository = FacilityRepository(dataSource)
     val adminSchoolRouter = AdminSchoolRouter(authRouter, schoolRepository)
+    val adminFacilityRouter = AdminFacilityRouter(authRouter, schoolRepository, facilityRepository)
 
     routing {
         with(authRouter) { authRoutes() }
         with(adminSchoolRouter) { adminSchoolRoutes() }
+        with(adminFacilityRouter) { adminFacilityRoutes() }
         get("/health") {
             call.respondText("OK")
         }
