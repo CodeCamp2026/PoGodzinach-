@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Kalendarz i rezerwacja</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Arial,sans-serif}
+a{color:#2E2F31}a:hover{color:#000}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; display: flex; flex-direction: column; background: #ffffff; color: #2E2F31; overflow: hidden">
+  <header style="height: 60px; flex: none; box-sizing: border-box; padding: 8px 8px 0; display: flex; align-items: center; gap: 4px; border-bottom: 1px solid #e2e2e2">
+    <a href="Szczegoly.dc.html" aria-label="Wróć" style="width: 44px; height: 44px; display: grid; place-items: center"><svg viewBox="0 0 24 24" aria-hidden="true" style="width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round"><path d="M15 5l-7 7 7 7"/></svg></a>
+    <h1 style="margin: 0; font-size: 17px; font-weight: 600">Rezerwacja · Boisko Orlik</h1>
+  </header>
+  <div aria-hidden="true" style="height: 3px; flex: none; display: flex"><span style="flex: 1; background: #ED1C24"></span><span style="flex: 1; background: #8DC63F"></span></div>
+
+  <main style="flex: 1; overflow: hidden; display: flex; flex-direction: column; gap: 16px; padding: 14px 16px 16px">
+    <div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px">
+      <sc-for list="{{days}}" as="d" hint-placeholder-count="7">
+        <button type="button" style="height: 60px; border-radius: 12px; border: 1px solid {{d.border}}; background: {{d.bg}}; color: {{d.color}}; font: inherit; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 0">
+          <span style="font-size: 12px; font-weight: 600">{{d.name}}</span>
+          <span style="font-size: 18px; font-weight: 700">{{d.num}}</span>
+        </button>
+      </sc-for>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 10px">
+      <h2 style="margin: 0; font-size: 15px; font-weight: 700">Czwartek, 11 grudnia</h2>
+      <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px">
+        <sc-for list="{{slots}}" as="s" hint-placeholder-count="12">
+          <button type="button" style="height: 44px; border-radius: 12px; border: 1px {{s.borderStyle}} {{s.border}}; background: {{s.bg}}; color: {{s.color}}; font: inherit; font-size: 15px; font-weight: 600; text-decoration: {{s.deco}}">{{s.time}}</button>
+        </sc-for>
+      </div>
+      <div style="display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: #636466">
+        <span style="display: flex; align-items: center; gap: 6px"><span style="width: 12px; height: 12px; border-radius: 4px; background: {{accentSoft}}; border: 1px solid {{accent}}"></span>Wolne</span>
+        <span style="display: flex; align-items: center; gap: 6px"><span style="width: 12px; height: 12px; border-radius: 4px; background: {{accent}}"></span>Wybrane</span>
+        <span style="display: flex; align-items: center; gap: 6px"><span style="width: 12px; height: 12px; border-radius: 4px; background: #e6e6e6"></span>Zajęte</span>
+        <span style="display: flex; align-items: center; gap: 6px"><span style="width: 12px; height: 12px; border-radius: 4px; background: #fafafa; border: 1px dashed #c9c9c9"></span>Niedostępne</span>
+      </div>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 4px; border-radius: 12px; background: #f4f4f4">
+      <button type="button" style="height: 40px; border-radius: 9px; border: 0; background: transparent; color: #636466; font: inherit; font-size: 15px; font-weight: 600">Indywidualna</button>
+      <button type="button" style="height: 40px; border-radius: 9px; border: 0; background: #ffffff; color: #2E2F31; font: inherit; font-size: 15px; font-weight: 700; box-shadow: 0 1px 4px rgba(0,0,0,0.1)">Grupowa</button>
+    </div>
+
+    <div style="display: flex; align-items: center; justify-content: space-between">
+      <span style="font-size: 15px; font-weight: 600">Liczba uczestników</span>
+      <div style="display: flex; align-items: center; gap: 14px">
+        <button type="button" aria-label="Mniej" style="width: 44px; height: 44px; border-radius: 12px; border: 1px solid #c9c9c9; background: #ffffff; font: inherit; font-size: 20px">−</button>
+        <span style="font-size: 18px; font-weight: 700; min-width: 20px; text-align: center">8</span>
+        <button type="button" aria-label="Więcej" style="width: 44px; height: 44px; border-radius: 12px; border: 1px solid #c9c9c9; background: #ffffff; font: inherit; font-size: 20px">+</button>
+      </div>
+    </div>
+
+    <div style="margin-top: auto; display: flex; flex-direction: column; gap: 10px">
+      <div style="display: flex; justify-content: space-between; align-items: baseline">
+        <span style="font-size: 15px">16:00–17:30 · 1 h 30 min</span>
+        <span style="font-size: 17px; font-weight: 700; color: {{ink}}">0,00 zł</span>
+      </div>
+      <a href="MojeRezerwacje.dc.html" style="min-height: 52px; border-radius: 12px; background: {{accent}}; color: {{on}}; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 16px; text-decoration: none">Zarezerwuj</a>
+    </div>
+  </main>
+
+  <nav aria-label="Sekcje" style="height: 64px; flex: none; box-sizing: border-box; padding-bottom: 12px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: center; justify-items: center; border-top: 1px solid #e2e2e2; background: #ffffff">
+    <a href="Main.dc.html" aria-label="Mapa" aria-current="page" style="width: 64px; height: 44px; display: grid; place-items: center; color: {{ink}}"><svg viewBox="0 0 24 24" aria-hidden="true" style="width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/></svg></a>
+    <a href="Lista.dc.html" aria-label="Lista obiektów" style="width: 64px; height: 44px; display: grid; place-items: center; color: #8a8a8a"><svg viewBox="0 0 24 24" aria-hidden="true" style="width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg></a>
+    <a href="MojeRezerwacje.dc.html" aria-label="Moje rezerwacje" style="width: 64px; height: 44px; display: grid; place-items: center; color: #8a8a8a"><svg viewBox="0 0 24 24" aria-hidden="true" style="width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const accent = '#8DC63F'; const ink = '#4A7A1A'; const on = '#2E2F31';
+    const soft = '#EEF6E2';
+    const look = {
+      free: { bg: soft, border: accent, borderStyle: 'solid', color: ink, deco: 'none' },
+      sel: { bg: accent, border: accent, borderStyle: 'solid', color: on, deco: 'none' },
+      taken: { bg: '#e6e6e6', border: '#e6e6e6', borderStyle: 'solid', color: '#636466', deco: 'line-through' },
+      off: { bg: '#fafafa', border: '#c9c9c9', borderStyle: 'dashed', color: '#636466', deco: 'none' }
+    };
+    const plan = [['15:00','free'],['15:30','free'],['16:00','sel'],['16:30','sel'],['17:00','sel'],['17:30','taken'],['18:00','taken'],['18:30','free'],['19:00','free'],['19:30','off'],['20:00','off'],['20:30','free']];
+    const days = [['Czw','11'],['Pt','12'],['Sob','13'],['Nd','14'],['Pon','15'],['Wt','16'],['Śr','17']].map(([name, num], i) => (
+      i === 0 ? { name, num, bg: accent, border: accent, color: on } : { name, num, bg: '#ffffff', border: '#e2e2e2', color: '#2E2F31' }
+    ));
+    return {
+      accent,
+      accentSoft: soft, ink, on,
+      days,
+      slots: plan.map(([time, st]) => ({ time, ...look[st] }))
+    };
+  }
+}
+</script>
+</body>
+</html>

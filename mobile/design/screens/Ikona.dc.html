@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Ikony obiektów</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="display: {{rootDisplay}}; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; padding: {{pad}}px; width: {{rootW}}; box-sizing: border-box; font-family: -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif; color: #2E2F31; background: {{rootBg}}">
+  <sc-for list="{{items}}" as="it" hint-placeholder-count="1">
+    <div style="display: flex; flex-direction: column; align-items: center; gap: 8px">
+      <svg viewBox="0 0 48 48" aria-hidden="true" style="width: {{size}}px; height: {{size}}px; display: block; stroke: #2E2F31; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round">
+        <sc-if value="{{it.isPitch}}" hint-placeholder-val="{{ true }}">
+          <ellipse cx="24" cy="42" rx="17" ry="4" fill="#8DC63F"/>
+          <circle cx="24" cy="22" r="17" fill="#ffffff"/>
+          <path d="M24 14.5l7 5.1-2.7 8.2h-8.6l-2.7-8.2z" fill="#2E2F31"/>
+          <path d="M24 5v9.5M31 19.6l9-2.6M28.3 27.8l5.4 7.4M19.7 27.8l-5.4 7.4M17 19.6l-9-2.6" fill="none"/>
+        </sc-if>
+        <sc-if value="{{it.isHall}}" hint-placeholder-val="{{ false }}">
+          <ellipse cx="24" cy="43" rx="14" ry="3" fill="#E2E2E2" stroke="none"/>
+          <circle cx="24" cy="22" r="17" fill="#F7941D"/>
+          <path d="M7 22h34M24 5v34M11.5 10c5 4.5 5 19.5 0 24M36.5 10c-5 4.5-5 19.5 0 24" fill="none"/>
+          <path d="M15 11.5a11 11 0 0 1 5-3" fill="none" stroke="#FFD08A" stroke-width="3"/>
+        </sc-if>
+        <sc-if value="{{it.isPool}}" hint-placeholder-val="{{ false }}">
+          <path d="M4 26c3.3-3 6.7-3 10 0s6.7 3 10 0 6.7-3 10 0 6.7 3 10 0V42a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3z" fill="#4FB3E8"/>
+          <path d="M8 36c2.7-2 5.3-2 8 0s5.3 2 8 0 5.3-2 8 0 5.3 2 8 0" fill="none" stroke="#ffffff" stroke-width="2.5"/>
+          <circle cx="18" cy="17" r="6" fill="#ED1C24"/>
+          <path d="M14 15.5h8" fill="none" stroke="#ffffff" stroke-width="2"/>
+          <path d="M25 22c3-8 11-10 16-5" fill="none" stroke-width="3.5"/>
+        </sc-if>
+        <sc-if value="{{it.isGym}}" hint-placeholder-val="{{ false }}">
+          <rect x="13" y="21.5" width="22" height="5" rx="2" fill="#9D9FA2"/>
+          <rect x="7" y="13" width="7" height="22" rx="3" fill="#ED1C24"/>
+          <rect x="34" y="13" width="7" height="22" rx="3" fill="#ED1C24"/>
+          <rect x="2.5" y="17" width="5" height="14" rx="2" fill="#636466"/>
+          <rect x="40.5" y="17" width="5" height="14" rx="2" fill="#636466"/>
+          <path d="M9 16v6M36 16v6" fill="none" stroke="#FF8A8E" stroke-width="2"/>
+        </sc-if>
+        <sc-if value="{{it.isCourt}}" hint-placeholder-val="{{ false }}">
+          <path d="M27 27l13 13" fill="none" stroke="#2E2F31" stroke-width="10"/>
+          <path d="M27 27l13 13" fill="none" stroke="#ED1C24" stroke-width="5"/>
+          <ellipse cx="18" cy="18" rx="12" ry="13" transform="rotate(-45 18 18)" fill="#ffffff"/>
+          <path d="M11 13l14 14M8 19l10 10M14 8l12 12M13 25l12-12M9 21l12-12M17 28l9-9" fill="none" stroke="#9D9FA2" stroke-width="1.5"/>
+          <ellipse cx="18" cy="18" rx="12" ry="13" transform="rotate(-45 18 18)" fill="none"/>
+          <circle cx="38" cy="11" r="7" fill="#D7E84A"/>
+          <path d="M33 7.5c3 1 3 6 0 7M43 7.5c-3 1-3 6 0 7" fill="none" stroke="#ffffff" stroke-width="2"/>
+        </sc-if>
+        <sc-if value="{{it.isMulti}}" hint-placeholder-val="{{ false }}">
+          <rect x="7" y="4" width="34" height="20" rx="3" fill="#ffffff"/>
+          <rect x="17" y="10" width="14" height="10" rx="1.5" fill="none" stroke="#ED1C24" stroke-width="2.5"/>
+          <path d="M14 26l3.5 16M34 26l-3.5 16M15.5 32h17M16.8 37.5h14.4M20 26l1.5 16M28 26l-1.5 16" fill="none" stroke-width="2"/>
+          <ellipse cx="24" cy="25" rx="11" ry="3" fill="#F7941D"/>
+        </sc-if>
+      </svg>
+      <sc-if value="{{showLabels}}" hint-placeholder-val="{{ false }}">
+        <span style="font-size: 13px; font-weight: 600">{{it.label}}</span>
+      </sc-if>
+    </div>
+  </sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"typ":{"editor":"enum","options":["","PITCH","HALL","POOL","GYM","COURT","MULTI"],"default":""},"size":{"editor":"int","default":30,"min":12,"max":120},"$preview":{"width":420,"height":300}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const all = [['PITCH','Boisko'],['HALL','Hala'],['POOL','Basen'],['GYM','Siłownia'],['COURT','Kort'],['MULTI','Wielofunkcyjne']];
+    const one = this.props.typ;
+    const list = one ? all.filter(([t]) => t === one) : all;
+    const sheet = !one;
+    return {
+      items: list.map(([t, label]) => ({ label, isPitch: t === 'PITCH', isHall: t === 'HALL', isPool: t === 'POOL', isGym: t === 'GYM', isCourt: t === 'COURT', isMulti: t === 'MULTI' })),
+      size: sheet ? 72 : (this.props.size ?? 30),
+      showLabels: sheet,
+      rootDisplay: sheet ? 'grid' : 'block',
+      rootW: sheet ? '420px' : 'auto',
+      rootBg: sheet ? '#ffffff' : 'transparent',
+      pad: sheet ? 28 : 0
+    };
+  }
+}
+</script>
+</body>
+</html>

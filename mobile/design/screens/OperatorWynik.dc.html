@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Operator — wynik weryfikacji</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Arial,sans-serif}
+a{color:#2E2F31}a:hover{color:#000}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; padding: 120px 24px 40px; display: flex; flex-direction: column; align-items: center; gap: 22px; background: {{bg}}; color: {{fg}}; text-align: center">
+  <div aria-hidden="true" style="width: 132px; height: 132px; border-radius: 50%; background: {{ring}}; display: grid; place-items: center">
+    <sc-if value="{{isDeny}}" hint-placeholder-val="{{ false }}">
+      <svg viewBox="0 0 24 24" style="width: 72px; height: 72px; fill: none; stroke: {{fg}}; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </sc-if>
+    <sc-if value="{{isEntry}}" hint-placeholder-val="{{ true }}">
+      <svg viewBox="0 0 24 24" style="width: 72px; height: 72px; fill: none; stroke: {{fg}}; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+    </sc-if>
+    <sc-if value="{{isExit}}" hint-placeholder-val="{{ false }}">
+      <svg viewBox="0 0 24 24" style="width: 72px; height: 72px; fill: none; stroke: {{fg}}; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round"><path d="M10 5H6a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h4M14 8l4 4-4 4M18 12H9"/></svg>
+    </sc-if>
+  </div>
+
+  <h1 style="margin: 0; font-size: 52px; font-weight: 800; letter-spacing: 0.02em">{{title}}</h1>
+  <p style="margin: 0; font-size: 19px; font-weight: 600; max-width: 300px; line-height: 1.35">{{line1}}</p>
+  <p style="margin: 0; font-size: 16px; opacity: 0.92; max-width: 300px; line-height: 1.4">{{line2}}</p>
+
+  <a href="OperatorSkan.dc.html" style="margin-top: auto; width: 100%; min-height: 56px; border-radius: 14px; background: #ffffff; color: {{btn}}; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 17px; text-decoration: none">Skanuj dalej</a>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"wynik":{"editor":"enum","options":["WEJŚCIE","WYJŚCIE","ODMOWA"],"default":"WEJŚCIE"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const w = this.props.wynik ?? 'WEJŚCIE';
+    const v = {
+      'WEJŚCIE': { bg: '#8DC63F', fg: '#2E2F31', ring: 'rgba(255,255,255,0.35)', btn: '#2E2F31', line1: 'Boisko Orlik', line2: 'Rezerwacja grupowa · 8 osób · do 17:30' },
+      'WYJŚCIE': { bg: '#636466', fg: '#ffffff', ring: 'rgba(255,255,255,0.18)', btn: '#2E2F31', line1: 'Boisko Orlik', line2: 'Wyjście zapisane. Do zobaczenia!' },
+      'ODMOWA': { bg: '#C8161D', fg: '#ffffff', ring: 'rgba(255,255,255,0.18)', btn: '#C8161D', line1: 'Kod został już użyty', line2: 'Ten kod zarejestrował wejście i wyjście. Poproś o nową rezerwację.' }
+    }[w] || {};
+    return { title: w, ...v, isEntry: w === 'WEJŚCIE', isExit: w === 'WYJŚCIE', isDeny: w === 'ODMOWA' };
+  }
+}
+</script>
+</body>
+</html>

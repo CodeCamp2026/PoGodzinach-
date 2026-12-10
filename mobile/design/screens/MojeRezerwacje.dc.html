@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Moje rezerwacje</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Arial,sans-serif}
+a{color:#2E2F31}a:hover{color:#000}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; display: flex; flex-direction: column; background: #ffffff; color: #2E2F31; overflow: hidden">
+  <header style="height: 60px; flex: none; box-sizing: border-box; padding: 8px 16px 0; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #e2e2e2">
+    <h1 style="margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.02em">Moje rezerwacje</h1>
+    <a href="#" aria-label="Konto" style="width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: #f4f4f4; border: 1px solid #e2e2e2; font-weight: 700; font-size: 16px; text-decoration: none">J</a>
+  </header>
+  <div aria-hidden="true" style="height: 3px; flex: none; display: flex"><span style="flex: 1; background: #ED1C24"></span><span style="flex: 1; background: #8DC63F"></span></div>
+
+  <main style="flex: 1; overflow: hidden; display: flex; flex-direction: column; gap: 12px; padding: 16px">
+    <h2 style="margin: 0; font-size: 13px; font-weight: 700; color: #636466; letter-spacing: 0.04em">NADCHODZĄCE</h2>
+    <a href="KodQR.dc.html" style="display: flex; flex-direction: column; gap: 10px; padding: 16px; border: 1px solid {{accent}}; border-radius: 16px; text-decoration: none; background: #ffffff">
+      <div style="display: flex; justify-content: space-between; align-items: center">
+        <span style="font-size: 17px; font-weight: 700">Boisko Orlik</span>
+        <span style="padding: 4px 10px; border-radius: 10px; background: {{accentSoft}}; color: {{ink}}; font-size: 12px; font-weight: 700">Potwierdzona</span>
+      </div>
+      <span style="font-size: 15px">Czw, 11 grudnia · 16:00–17:30</span>
+      <span style="font-size: 13px; color: #636466">Grupowa · 8 osób · SP nr 10</span>
+      <span style="min-height: 44px; border-radius: 12px; background: {{accent}}; color: {{on}}; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 600; font-size: 15px">
+        <svg viewBox="0 0 24 24" aria-hidden="true" style="width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2v2h-2zM18 18h2v2h-2zM14 18h2"/></svg>
+        Pokaż kod wejścia
+      </span>
+    </a>
+    <div style="display: flex; flex-direction: column; gap: 6px; padding: 16px; border: 1px solid #e2e2e2; border-radius: 16px">
+      <div style="display: flex; justify-content: space-between; align-items: center">
+        <span style="font-size: 17px; font-weight: 700">Hala sportowa</span>
+        <span style="padding: 4px 10px; border-radius: 10px; background: {{accentSoft}}; color: {{ink}}; font-size: 12px; font-weight: 700">Potwierdzona</span>
+      </div>
+      <span style="font-size: 15px">Pon, 15 grudnia · 18:00–19:00</span>
+      <span style="font-size: 13px; color: #636466">Indywidualna · SP nr 10</span>
+    </div>
+
+    <h2 style="margin: 8px 0 0; font-size: 13px; font-weight: 700; color: #636466; letter-spacing: 0.04em">ZAKOŃCZONE I ANULOWANE</h2>
+    <sc-for list="{{past}}" as="r" hint-placeholder-count="2">
+      <div style="display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; border-radius: 16px; background: #f4f4f4">
+        <div style="display: flex; justify-content: space-between; align-items: center">
+          <span style="font-size: 16px; font-weight: 600">{{r.name}}</span>
+          <span style="padding: 4px 10px; border-radius: 10px; background: #e6e6e6; color: #636466; font-size: 12px; font-weight: 700">{{r.status}}</span>
+        </div>
+        <span style="font-size: 14px; color: #636466">{{r.when}}</span>
+      </div>
+    </sc-for>
+  </main>
+
+  <nav aria-label="Sekcje" style="height: 64px; flex: none; box-sizing: border-box; padding-bottom: 12px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: center; justify-items: center; border-top: 1px solid #e2e2e2; background: #ffffff">
+    <a href="Main.dc.html" aria-label="Mapa" style="width: 64px; height: 44px; display: grid; place-items: center; color: #8a8a8a"><svg viewBox="0 0 24 24" aria-hidden="true" style="width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/></svg></a>
+    <a href="Lista.dc.html" aria-label="Lista obiektów" style="width: 64px; height: 44px; display: grid; place-items: center; color: #8a8a8a"><svg viewBox="0 0 24 24" aria-hidden="true" style="width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg></a>
+    <a href="MojeRezerwacje.dc.html" aria-label="Moje rezerwacje" aria-current="page" style="width: 64px; height: 44px; display: grid; place-items: center; color: {{ink}}"><svg viewBox="0 0 24 24" aria-hidden="true" style="width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const accent = '#8DC63F'; const ink = '#4A7A1A'; const on = '#2E2F31';
+    return {
+      accent,
+      accentSoft: '#EEF6E2', ink, on,
+      past: [
+        { name: 'Basen szkolny', status: 'Zakończona', when: 'Pt, 5 grudnia · 17:00–18:00' },
+        { name: 'Kort tenisowy', status: 'Anulowana', when: 'Wt, 2 grudnia · 16:00–17:00' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>
