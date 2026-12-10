@@ -2,10 +2,10 @@
 FROM gradle:9.9.3-jdk21 AS builder
 WORKDIR /home/gradle/project
 COPY . .
-RUN gradle build --no-daemon -x test
+RUN gradle installDist --no-daemon -x test
 
 FROM eclipse-temurin:21-jre-alpine
 WORKDIR /app
-COPY --from=builder /home/gradle/project/build/libs/*.jar app.jar
+COPY --from=builder /home/gradle/project/build/install/pogodzinach-backend/ ./
 EXPOSE 8080
-ENTRYPOINT ["java", "-jar", "/app/app.jar"]
+ENTRYPOINT ["sh", "bin/pogodzinach-backend"]

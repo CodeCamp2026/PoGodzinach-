@@ -84,7 +84,13 @@ fi
 
 # --- Swagger UI ---
 log "Uruchamiam Swagger UI (docker compose)..."
-docker compose up -d swagger-ui
+if ! docker compose up -d swagger-ui; then
+  warn "Swagger UI nie wystartował (kontynuuję bez niego)."
+  warn "Jeśli widzisz błąd bind-mount na Docker Desktop/WSL, spróbuj:"
+  warn "  docker rm -f pogodzinach--swagger-ui-1 2>/dev/null || true"
+  warn "  docker compose up -d swagger-ui"
+  warn "a jeśli to nie pomoże: zrestartuj Docker Desktop."
+fi
 
 # --- Web / mobile (uruchamiane, gdy projekt Node istnieje) ---
 start_node_app() {
