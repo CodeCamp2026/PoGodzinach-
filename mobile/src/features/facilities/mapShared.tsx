@@ -24,6 +24,11 @@ export const MapLibre = loadMapLibre();
 /** Środek Lublina — start mapy, gdy brak zgody na lokalizację. */
 export const LUBLIN_CENTER: LngLat = [22.5684, 51.2465];
 
+/** Współrzędne obiektu, jeśli backend je ma (latitude/longitude są opcjonalne). */
+export function facilityLngLat(facility: { latitude: number | null; longitude: number | null }): LngLat | null {
+  return facility.latitude == null || facility.longitude == null ? null : [facility.longitude, facility.latitude];
+}
+
 // ---------- Szary styl mapy ----------
 
 /** Darmowy styl OpenFreeMap (OpenStreetMap), bez klucza API. Przemalowujemy go na szarości. */

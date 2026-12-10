@@ -18,7 +18,7 @@ import {
   Screen,
   spacing,
 } from '@/components/ui';
-import { FacilityPin, MapLibre, MapUnavailableNote, useGrayMapStyle } from '@/features/facilities/mapShared';
+import { FacilityPin, MapLibre, MapUnavailableNote, facilityLngLat, useGrayMapStyle } from '@/features/facilities/mapShared';
 import { FACILITY_TYPE_LABELS } from '@/features/facilities/typeLabels';
 
 export default function FacilityDetailsScreen() {
@@ -90,9 +90,9 @@ export default function FacilityDetailsScreen() {
 /** Minimapa 150 px z jedną pinezką; bez przesuwania i zoomu. */
 function MiniMap({ facility }: { facility: Facility }) {
   const mapStyle = useGrayMapStyle();
-  if (!MapLibre) return null;
+  const lngLat = facilityLngLat(facility);
+  if (!MapLibre || !lngLat) return null;
   const { Map, Camera, Marker } = MapLibre;
-  const lngLat: [number, number] = [facility.longitude, facility.latitude];
 
   return (
     <View style={styles.mapBox} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">

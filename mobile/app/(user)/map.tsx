@@ -27,6 +27,7 @@ import {
   MapAttribution,
   MapLibre,
   MapUnavailableNote,
+  facilityLngLat,
   useGrayMapStyle,
 } from '@/features/facilities/mapShared';
 import { TypeFilterChips } from '@/features/facilities/TypeFilterChips';
@@ -138,12 +139,14 @@ function FacilityMap({ type, setType, facilities, loading, error, retry }: ViewP
           <Camera ref={cameraRef} initialViewState={{ center: LUBLIN_CENTER, zoom: 12 }} />
           {hasLocation && <UserLocation />}
           {facilities.map((facility) => {
+            const lngLat = facilityLngLat(facility);
+            if (!lngLat) return null; // Obiekt bez współrzędnych jest tylko na liście.
             const isSelected = selected?.id === facility.id;
             return (
               <Marker
                 key={facility.id}
                 id={facility.id}
-                lngLat={[facility.longitude, facility.latitude]}
+                lngLat={lngLat}
                 anchor="center"
                 onPress={() => setSelected(isSelected ? null : facility)}
               >

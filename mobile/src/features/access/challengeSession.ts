@@ -82,7 +82,7 @@ export function startChallengeSession(
         const { status, reason } = await withTimeout(getChallengeStatus(challengeId));
         if (stopped) return;
         if (status === 'GRANTED' || status === 'DENIED') {
-          return finish({ name: 'decided', granted: status === 'GRANTED', reason });
+          return finish({ name: 'decided', granted: status === 'GRANTED', reason: reason ?? undefined });
         }
         if (status === 'EXPIRED') return void issue();
       } catch (e) {

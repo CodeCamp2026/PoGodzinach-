@@ -78,7 +78,6 @@ function availabilityForDay(facilityId: Uuid, dayOffset: number): AvailabilitySl
   const slots: AvailabilitySlot[] = [
     {
       id: randomId(),
-      facilityId,
       startsAt: toLocalIso(at(dayOffset, 15)),
       endsAt: toLocalIso(at(dayOffset, 21)),
       status: 'AVAILABLE',
@@ -88,7 +87,6 @@ function availabilityForDay(facilityId: Uuid, dayOffset: number): AvailabilitySl
   if (dayOffset === 2) {
     slots.push({
       id: randomId(),
-      facilityId,
       startsAt: toLocalIso(at(dayOffset, 17)),
       endsAt: toLocalIso(at(dayOffset, 18, 30)),
       status: 'UNAVAILABLE',
