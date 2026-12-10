@@ -78,9 +78,13 @@ export function formatDuration(minutes: number): string {
   return rest === 0 ? `${hours} h` : `${hours} h ${rest} min`;
 }
 
-/** „Czw, 11 grudnia · 16:00–17:30” */
+/** „Czw, 11 grudnia · 16:00–17:30”; przez północ: „Czw, 10 grudnia · 23:00–00:30 (Pt)”. */
 export function formatRange(startsAt: IsoDateTime, endsAt: IsoDateTime): string {
-  return `${formatDate(startsAt)} · ${formatTime(startsAt)}–${formatTime(endsAt)}`;
+  const start = new Date(startsAt);
+  const end = new Date(endsAt);
+  const endsNextDay = startOfDay(end).getTime() > startOfDay(start).getTime() && end.getTime() > startOfDay(end).getTime();
+  const endDay = endsNextDay ? ` (${WEEKDAYS[end.getDay()]})` : '';
+  return `${formatDate(start)} · ${formatTime(start)}–${formatTime(end)}${endDay}`;
 }
 
 /** Cena zawsze 0,00 zł; backend może zwrócić liczbę albo string. */
