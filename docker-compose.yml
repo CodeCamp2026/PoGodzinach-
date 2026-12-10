@@ -39,7 +39,7 @@ services:
     ports:
       - "8083:8080"
     volumes:
-      - ./backend/openapi.yaml:/openapi.yaml:ro
+      - ./backend/openapi.yaml:/usr/share/nginx/html/openapi.yaml:ro
 
 volumes:
   postgres_data:
