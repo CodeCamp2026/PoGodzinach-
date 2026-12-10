@@ -29,9 +29,9 @@ export const LUBLIN_CENTER: LngLat = [22.5684, 51.2465];
 /** Darmowy styl OpenFreeMap (OpenStreetMap), bez klucza API. Przemalowujemy go na szarości. */
 const POSITRON_URL = 'https://tiles.openfreemap.org/styles/positron';
 
-// Kolory rysunku mapy (jak w demo CodeCamp) — część grafiki mapy, nie motywu; reszta z theme.ts.
-const MAP_WATER = '#D3D3D3';
-const MAP_ROAD_CASING = '#D9D9D9';
+// Kolory rysunku mapy (jak w demo CodeCamp) — z theme.ts.
+const MAP_WATER = colors.mapWater;
+const MAP_ROAD_CASING = colors.mapRoadCasing;
 
 /** Warstwa stylu w postaci, którą przemalowujemy (pola, których nie ruszamy, przechodzą bez zmian). */
 type StyleLayer = {

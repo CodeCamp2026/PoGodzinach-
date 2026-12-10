@@ -19,6 +19,8 @@ const palette = {
   grayBadgeText: '#3A3A3A',
   slotUnavailable: '#FAFAFA',
   mapBg: '#F2F2F2',
+  mapWater: '#D3D3D3',
+  mapRoadCasing: '#D9D9D9',
   // Ciemne tło aparatu u operatora.
   dark: '#1C1D1F',
 } as const;
@@ -35,6 +37,16 @@ export const colors = {
   successBackground: palette.greenSoft,
   available: palette.greenInk,
   unavailable: palette.iconInactive,
+} as const;
+
+// Kolory rysunku ikon obiektów (mobile/design/icons/*.svg) — tylko dla FacilityIcon.
+export const iconArt = {
+  gray: '#9D9FA2',
+  orange: '#F7941D',
+  orangeLight: '#FFD08A',
+  blue: '#4FB3E8',
+  pink: '#FF8A8E',
+  lime: '#D7E84A',
 } as const;
 
 export const spacing = {

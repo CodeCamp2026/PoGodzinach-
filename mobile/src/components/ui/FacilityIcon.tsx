@@ -1,7 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 import Svg, { Circle, Ellipse, G, Path, Rect } from 'react-native-svg';
 
-import { colors, layout, radius } from './theme';
+import { colors, iconArt as art, layout, radius } from './theme';
 
 export type FacilityIconKind = 'pitch' | 'pool' | 'gym' | 'court' | 'hall' | 'multi';
 
@@ -32,16 +32,7 @@ type Props = {
   tile?: boolean;
 };
 
-// Kolory rysunku ikon (mobile/design/icons/*.svg) — część grafiki, nie motywu.
 const ink = colors.text;
-const art = {
-  gray: '#9D9FA2',
-  orange: '#F7941D',
-  orangeLight: '#FFD08A',
-  blue: '#4FB3E8',
-  pink: '#FF8A8E',
-  lime: '#D7E84A',
-};
 
 export function FacilityIcon({ type, size = layout.iconInTile, tile = false }: Props) {
   const icon = (
