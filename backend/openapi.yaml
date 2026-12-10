@@ -1,0 +1,1141 @@
+openapi: 3.0.3
+info:
+  title: PoGodzinach API
+  version: 1.0.0
+  description: >-
+    Kontrakt endpointów zaimplementowanych aktualnie w backendzie na branchu main.
+    Token Bearer to token sesji zwracany przez endpoint logowania (nie JWT).
+servers:
+  - url: http://localhost:8080
+    description: Lokalny backend
+tags:
+  - name: System
+  - name: Auth
+  - name: Facilities
+  - name: Schools
+  - name: Availability
+  - name: Reservations
+  - name: Access
+  - name: Reservation series
+paths:
+  /health:
+    get:
+      tags: [System]
+      summary: Health check
+      responses:
+        '200':
+          description: Backend działa
+          content:
+            text/plain:
+              schema: { type: string, example: OK }
+  /api/v1/ping:
+    get:
+      tags: [System]
+      summary: Ping
+      responses:
+        '200':
+          description: Backend odpowiada
+          content:
+            text/plain:
+              schema: { type: string, example: pong }
+
+  /api/v1/auth/register:
+    post:
+      tags: [Auth]
+      summary: Utwórz konto mieszkańca
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterRequest' }
+      responses:
+        '201':
+          description: Konto utworzone, zwraca token sesji
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/v1/auth/login:
+    post:
+      tags: [Auth]
+      summary: Zaloguj
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+      responses:
+        '200':
+          description: Token sesji i profil
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/auth/logout:
+    post:
+      tags: [Auth]
+      summary: Wyloguj bieżącą sesję
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Sesja zakończona
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StatusResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+  /api/v1/auth/me:
+    get:
+      tags: [Auth]
+      summary: Pobierz bieżącego użytkownika
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Profil użytkownika
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserInfo' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/auth/activate-director:
+    post:
+      tags: [Auth]
+      summary: Aktywuj konto dyrektora jednorazowym tokenem
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ActivateDirectorRequest' }
+      responses:
+        '201':
+          description: Konto dyrektora aktywowane
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserInfo' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /api/v1/facilities:
+    get:
+      tags: [Facilities]
+      summary: Lista aktywnych obiektów
+      parameters:
+        - in: query
+          name: schoolId
+          schema: { type: string, format: uuid }
+          required: false
+      responses:
+        '200':
+          description: Obiekty sportowe
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Facility' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+  /api/v1/facilities/{facilityId}/availability:
+    get:
+      tags: [Availability]
+      summary: Dostępność i zajęte terminy obiektu
+      parameters:
+        - $ref: '#/components/parameters/FacilityId'
+        - in: query
+          name: from
+          required: true
+          schema: { type: string, format: date-time }
+        - in: query
+          name: to
+          required: true
+          schema: { type: string, format: date-time }
+      responses:
+        '200':
+          description: Jawne sloty oraz potwierdzone rezerwacje w zakresie
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AvailabilityResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/schools/{schoolId}/facilities/{facilityId}/availability:
+    put:
+      tags: [Availability]
+      summary: Ustaw przedziały dostępności obiektu
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/SchoolId'
+        - $ref: '#/components/parameters/FacilityId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AvailabilitySlotsRequest' }
+      responses:
+        '200':
+          description: Zapisane sloty
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AvailabilityWriteResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/schools/{schoolId}/facilities/{facilityId}/unavailability:
+    post:
+      tags: [Availability]
+      summary: Dodaj blokadę niedostępności
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/SchoolId'
+        - $ref: '#/components/parameters/FacilityId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UnavailabilityRequest' }
+      responses:
+        '201':
+          description: Utworzona blokada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AvailabilitySlot' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /api/v1/admin/schools:
+    get:
+      tags: [Schools]
+      summary: Lista placówek (MOSiR)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Placówki
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/School' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Schools]
+      summary: Utwórz placówkę (MOSiR)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SchoolInput' }
+      responses:
+        '201':
+          description: Utworzona placówka
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/School' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/v1/admin/schools/{schoolId}:
+    parameters:
+      - $ref: '#/components/parameters/SchoolId'
+    get:
+      tags: [Schools]
+      summary: Szczegóły placówki (MOSiR)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Placówka
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/School' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Schools]
+      summary: Edytuj placówkę (MOSiR)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SchoolPatch' }
+      responses:
+        '200':
+          description: Zmieniona placówka
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/School' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/admin/schools/{schoolId}/activation-token:
+    post:
+      tags: [Schools]
+      summary: Wygeneruj token aktywacyjny dyrektora (MOSiR)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/SchoolId'
+      responses:
+        '200':
+          description: Token zwracany do jednorazowego przekazania dyrektorowi
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ActivationToken' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/admin/facilities:
+    get:
+      tags: [Facilities]
+      summary: Lista wszystkich obiektów (MOSiR)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Obiekty
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Facility' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/v1/admin/schools/{schoolId}/facilities:
+    post:
+      tags: [Facilities]
+      summary: Dodaj obiekt do placówki (MOSiR)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/SchoolId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FacilityInput' }
+      responses:
+        '201':
+          description: Utworzony obiekt
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Facility' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/admin/facilities/{facilityId}:
+    parameters:
+      - $ref: '#/components/parameters/FacilityId'
+    patch:
+      tags: [Facilities]
+      summary: Edytuj obiekt (MOSiR)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FacilityPatch' }
+      responses:
+        '200':
+          description: Zmieniony obiekt
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Facility' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Facilities]
+      summary: Dezaktywuj obiekt (MOSiR)
+      description: Endpoint ustawia isActive=false; nie usuwa rekordu.
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Zdezaktywowany obiekt
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Facility' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/schools/{schoolId}/members:
+    post:
+      tags: [Schools]
+      summary: Nadaj użytkownikowi rolę operatora
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/SchoolId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AddSchoolMemberRequest' }
+      responses:
+        '201':
+          description: Dodany operator
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SchoolMember' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/v1/schools/{schoolId}/members/{userId}:
+    delete:
+      tags: [Schools]
+      summary: Odbierz rolę operatora
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/SchoolId'
+        - name: userId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '204': { description: Operator usunięty z placówki }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/reservations:
+    post:
+      tags: [Reservations]
+      summary: Utwórz własną rezerwację
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateReservationRequest' }
+      responses:
+        '201':
+          description: Utworzona rezerwacja (cena 0.00)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Reservation' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/v1/reservations/me:
+    get:
+      tags: [Reservations]
+      summary: Lista własnych rezerwacji
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Rezerwacje użytkownika
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Reservation' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/reservations/{reservationId}:
+    get:
+      tags: [Reservations]
+      summary: Szczegóły dostępnej użytkownikowi rezerwacji
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: reservationId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Rezerwacja
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Reservation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/reservations/{reservationId}/cancel:
+    post:
+      tags: [Reservations]
+      summary: Anuluj własną lub zarządzaną rezerwację
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: reservationId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Anulowana rezerwacja
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Reservation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/reservations/{reservationId}/access-token:
+    post:
+      tags: [Access]
+      summary: Wydaj lub pobierz token dostępu do rezerwacji
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: reservationId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '201':
+          description: Poświadczenie QR/NFC i jego okno ważności
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IssueAccessTokenResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/v1/access/my-tokens:
+    get:
+      tags: [Access]
+      summary: Lista własnych tokenów dostępu
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Tokeny (bez surowych poświadczeń)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccessTokenList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/access/challenges:
+    post:
+      tags: [Access]
+      summary: Utwórz jednorazowy kod QR dla operatora
+      description: Kod jest ważny 60 sekund. Dostęp wymaga roli operatora, dyrektora przypisanego do obiektu albo MOSIR_ADMIN.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateChallengeRequest' }
+      responses:
+        '201':
+          description: Jednorazowy challenge; surowy kod zwracany tylko raz
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CreateChallengeResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/access/challenges/{challengeId}:
+    get:
+      tags: [Access]
+      summary: Sprawdź status challenge utworzonego przez operatora
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: challengeId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Status bez danych osobowych mieszkańca
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChallengeStatus' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/access/check-in:
+    post:
+      tags: [Access]
+      summary: Zgłoś wejście lub wyjście zeskanowanym kodem operatora
+      description: Pierwsze zgłoszenie zużywa challenge również przy odmowie; odpowiedź decyzji dostępu ma HTTP 200.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CheckInRequest' }
+      responses:
+        '200':
+          description: Decyzja backendu
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CheckInResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: Challenge nie istnieje
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
+        '409':
+          description: Challenge został już wykorzystany
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
+        '410':
+          description: Challenge wygasł
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
+  /api/v1/access/verify:
+    post:
+      tags: [Access]
+      summary: Zweryfikuj token QR/NFC przy wejściu lub wyjściu
+      deprecated: true
+      description: Legacy endpoint dawnego kierunku skanowania. Używaj challenge QR i /access/check-in. Odmowa zwraca HTTP 200; sprawdź pole granted.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VerifyAccessRequest' }
+      responses:
+        '200':
+          description: Wynik weryfikacji
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VerifyAccessResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /api/v1/company-reservation-series:
+    get:
+      tags: [Reservation series]
+      summary: Lista serii rezerwacji
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: query
+          name: facilityId
+          required: false
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Serie rezerwacji
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/ReservationSeries' } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Reservation series]
+      summary: Utwórz serię rezerwacji dla firmy
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReservationSeriesCreateRequest' }
+      responses:
+        '201':
+          description: Seria oraz liczba utworzonych wystąpień
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SeriesCreateResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: Kolizje z innymi rezerwacjami
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SeriesConflictsResponse' }
+  /api/v1/company-reservation-series/{seriesId}:
+    parameters:
+      - name: seriesId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [Reservation series]
+      summary: Szczegóły serii i wystąpień
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Szczegóły serii
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReservationSeriesDetails' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Reservation series]
+      summary: Edytuj serię i przyszłe wystąpienia
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReservationSeriesPatchRequest' }
+      responses:
+        '200':
+          description: Zmieniona seria
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReservationSeries' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/company-reservation-series/{seriesId}/cancel:
+    post:
+      tags: [Reservation series]
+      summary: Anuluj całą serię lub jej przyszłe wystąpienia
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: seriesId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CancelSeriesRequest' }
+      responses:
+        '200':
+          description: Wynik anulowania
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CancelSeriesResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: session token
+      description: Wklej pole token z odpowiedzi /api/v1/auth/login.
+  parameters:
+    SchoolId:
+      name: schoolId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    FacilityId:
+      name: facilityId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+  responses:
+    BadRequest:
+      description: Nieprawidłowe dane żądania
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+    Unauthorized:
+      description: Brak sesji lub token wygasł
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+    Forbidden:
+      description: Brak wymaganych uprawnień
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+    NotFound:
+      description: Nie znaleziono zasobu
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+    Conflict:
+      description: Konflikt stanu lub istniejących danych
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+  schemas:
+    ApiError:
+      type: object
+      required: [code, message]
+      properties:
+        code: { type: string }
+        message: { type: string }
+    RegisterRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email, example: test@example.com }
+        password: { type: string, format: password, minLength: 8 }
+        firstName: { type: string, nullable: true }
+        lastName: { type: string, nullable: true }
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string, format: password }
+    ActivateDirectorRequest:
+      type: object
+      required: [activationToken, email, password, firstName, lastName]
+      properties:
+        activationToken: { type: string }
+        email: { type: string, format: email }
+        password: { type: string, format: password, minLength: 8 }
+        firstName: { type: string }
+        lastName: { type: string }
+    UserInfo:
+      type: object
+      required: [id, email, role]
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string, format: email }
+        firstName: { type: string, nullable: true }
+        lastName: { type: string, nullable: true }
+        role: { type: string, enum: [USER, MOSIR_ADMIN, SCHOOL_DIRECTOR, SCHOOL_OPERATOR] }
+        schoolId: { type: string, format: uuid, nullable: true }
+    AuthResponse:
+      type: object
+      required: [token, user]
+      properties:
+        token: { type: string, description: Opaque token sesji }
+        user: { $ref: '#/components/schemas/UserInfo' }
+    StatusResponse:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string, example: logged out }
+    SchoolInput:
+      type: object
+      required: [name, address]
+      properties:
+        name: { type: string }
+        address: { type: string }
+        latitude: { type: number, format: double, nullable: true }
+        longitude: { type: number, format: double, nullable: true }
+    SchoolPatch:
+      type: object
+      properties:
+        name: { type: string, nullable: true }
+        address: { type: string, nullable: true }
+        latitude: { type: number, format: double, nullable: true }
+        longitude: { type: number, format: double, nullable: true }
+    School:
+      allOf:
+        - $ref: '#/components/schemas/SchoolInput'
+        - type: object
+          required: [id]
+          properties:
+            id: { type: string, format: uuid }
+            createdAt: { type: string, format: date-time, nullable: true }
+            updatedAt: { type: string, format: date-time, nullable: true }
+    ActivationToken:
+      type: object
+      required: [activationToken, expiresAt]
+      properties:
+        activationToken: { type: string }
+        expiresAt: { type: string, format: date-time }
+    FacilityInput:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string }
+        type: { type: string, enum: [PITCH, POOL, GYM, COURT, OTHER], default: OTHER }
+        description: { type: string, nullable: true }
+        address: { type: string, nullable: true }
+        latitude: { type: number, format: double, nullable: true }
+        longitude: { type: number, format: double, nullable: true }
+        capacity: { type: integer, minimum: 1, nullable: true }
+    FacilityPatch:
+      type: object
+      properties:
+        name: { type: string, nullable: true }
+        type: { type: string, enum: [PITCH, POOL, GYM, COURT, OTHER], nullable: true }
+        description: { type: string, nullable: true }
+        address: { type: string, nullable: true }
+        latitude: { type: number, format: double, nullable: true }
+        longitude: { type: number, format: double, nullable: true }
+        capacity: { type: integer, minimum: 1, nullable: true }
+    Facility:
+      type: object
+      required: [id, schoolId, name, type, isActive]
+      properties:
+        id: { type: string, format: uuid }
+        schoolId: { type: string, format: uuid }
+        schoolName: { type: string, nullable: true }
+        name: { type: string }
+        type: { type: string }
+        description: { type: string, nullable: true }
+        address: { type: string, nullable: true }
+        latitude: { type: number, format: double, nullable: true }
+        longitude: { type: number, format: double, nullable: true }
+        capacity: { type: integer, nullable: true }
+        isActive: { type: boolean }
+        createdAt: { type: string, format: date-time, nullable: true }
+        updatedAt: { type: string, format: date-time, nullable: true }
+    AddSchoolMemberRequest:
+      type: object
+      required: [email]
+      properties:
+        email: { type: string, format: email }
+    SchoolMember:
+      type: object
+      required: [id, schoolId, userId, email, role]
+      properties:
+        id: { type: string, format: uuid }
+        schoolId: { type: string, format: uuid }
+        userId: { type: string, format: uuid }
+        email: { type: string, format: email }
+        role: { type: string, example: OPERATOR }
+    AvailabilitySlot:
+      type: object
+      required: [id, startsAt, endsAt, status]
+      properties:
+        id: { type: string, format: uuid }
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time }
+        status: { type: string, enum: [AVAILABLE, UNAVAILABLE] }
+        note: { type: string, nullable: true }
+    AvailabilityResponse:
+      type: object
+      required: [slots, busy]
+      properties:
+        slots:
+          type: array
+          items: { $ref: '#/components/schemas/AvailabilitySlot' }
+        busy:
+          type: array
+          items:
+            type: object
+            required: [startsAt, endsAt]
+            properties:
+              startsAt: { type: string, format: date-time }
+              endsAt: { type: string, format: date-time }
+    AvailabilitySlotInput:
+      type: object
+      required: [startsAt, endsAt]
+      properties:
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time }
+        status: { type: string, enum: [AVAILABLE, UNAVAILABLE], default: AVAILABLE }
+        note: { type: string, nullable: true }
+    AvailabilitySlotsRequest:
+      type: object
+      required: [slots]
+      properties:
+        slots:
+          type: array
+          items: { $ref: '#/components/schemas/AvailabilitySlotInput' }
+    UnavailabilityRequest:
+      type: object
+      required: [startsAt, endsAt]
+      properties:
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time }
+        note: { type: string, nullable: true }
+    AvailabilityWriteResponse:
+      type: object
+      required: [slots]
+      properties:
+        slots:
+          type: array
+          items: { $ref: '#/components/schemas/AvailabilitySlot' }
+    CreateReservationRequest:
+      type: object
+      required: [facilityId, startsAt, endsAt]
+      properties:
+        facilityId: { type: string, format: uuid }
+        type: { type: string, enum: [INDIVIDUAL, GROUP], default: INDIVIDUAL }
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time }
+        participantsCount: { type: integer, minimum: 1, default: 1 }
+      example:
+        facilityId: 2f000000-0000-4000-8000-000000000001
+        type: INDIVIDUAL
+        startsAt: '2026-12-11T18:00:00+01:00'
+        endsAt: '2026-12-11T19:00:00+01:00'
+        participantsCount: 1
+    Reservation:
+      type: object
+      required: [id, facilityId, type, startsAt, endsAt, participantsCount, price, status]
+      properties:
+        id: { type: string, format: uuid }
+        facilityId: { type: string, format: uuid }
+        facilityName: { type: string, nullable: true }
+        userId: { type: string, format: uuid, nullable: true }
+        type: { type: string, enum: [INDIVIDUAL, GROUP, COMPANY] }
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time }
+        participantsCount: { type: integer }
+        price: { type: string, example: '0.00' }
+        status: { type: string, enum: [CONFIRMED, CANCELLED, EXPIRED] }
+        createdAt: { type: string, format: date-time, nullable: true }
+    IssueAccessTokenResponse:
+      type: object
+      required: [credential, validFrom, validUntil]
+      properties:
+        credential: { type: string, description: Surowe poświadczenie; przechowuj je bezpiecznie }
+        validFrom: { type: string, format: date-time }
+        validUntil: { type: string, format: date-time }
+    AccessTokenList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [tokenId, reservationId, validFrom, validUntil]
+            properties:
+              tokenId: { type: string, format: uuid }
+              reservationId: { type: string, format: uuid }
+              validFrom: { type: string, format: date-time }
+              validUntil: { type: string, format: date-time }
+              revokedAt: { type: string, format: date-time, nullable: true }
+    VerifyAccessRequest:
+      type: object
+      required: [credential, method, facilityId]
+      properties:
+        credential: { type: string }
+        method: { type: string, enum: [QR, NFC] }
+        facilityId: { type: string, format: uuid }
+    VerifyAccessResponse:
+      type: object
+      required: [granted, result]
+      properties:
+        granted: { type: boolean }
+        result: { type: string, example: ACCESS_GRANTED }
+        direction: { type: string, nullable: true, enum: [ENTRY, EXIT] }
+        reason: { type: string, nullable: true }
+        facilityName: { type: string, nullable: true }
+        validUntil: { type: string, format: date-time, nullable: true }
+    CreateChallengeRequest:
+      type: object
+      required: [facilityId, direction]
+      properties:
+        facilityId: { type: string, format: uuid }
+        direction: { type: string, enum: [ENTRY, EXIT] }
+    CreateChallengeResponse:
+      type: object
+      required: [challengeId, code, expiresAt]
+      properties:
+        challengeId: { type: string, format: uuid }
+        code: { type: string, description: 'Wartość QR to pgd-access:v1:<code>' }
+        expiresAt: { type: string, format: date-time }
+    ChallengeStatus:
+      type: object
+      required: [challengeId, status]
+      properties:
+        challengeId: { type: string, format: uuid }
+        status: { type: string, enum: [PENDING, GRANTED, DENIED, EXPIRED] }
+        reason: { type: string, nullable: true }
+    CheckInRequest:
+      type: object
+      required: [challengeCode, credential]
+      properties:
+        challengeCode: { type: string, description: 'Kod z QR; można przekazać sam kod lub pgd-access:v1:<code>' }
+        credential: { type: string, description: 'Poświadczenie rezerwacji z endpointu access-token' }
+    CheckInResponse:
+      type: object
+      required: [granted, result]
+      properties:
+        granted: { type: boolean }
+        result: { type: string, enum: [ACCESS_GRANTED, ACCESS_DENIED] }
+        reservationId: { type: string, format: uuid, nullable: true }
+        facilityName: { type: string, nullable: true }
+        validUntil: { type: string, format: date-time, nullable: true }
+        reason: { type: string, nullable: true }
+    CompanyInput:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string }
+        contactName: { type: string, nullable: true }
+        contactEmail: { type: string, format: email, nullable: true }
+        contactPhone: { type: string, nullable: true }
+        notes: { type: string, nullable: true }
+    ReservationSeriesCreateRequest:
+      type: object
+      required: [company, facilityId, weekday, startsAtLocal, endsAtLocal, validFrom, validUntil]
+      properties:
+        company: { $ref: '#/components/schemas/CompanyInput' }
+        facilityId: { type: string, format: uuid }
+        weekday: { type: integer, minimum: 1, maximum: 7, description: ISO weekday (poniedziałek=1) }
+        startsAtLocal: { type: string, format: time, example: '18:00' }
+        endsAtLocal: { type: string, format: time, example: '19:00' }
+        validFrom: { type: string, format: date }
+        validUntil: { type: string, format: date }
+        participantsCount: { type: integer, minimum: 1, nullable: true }
+    ReservationSeriesPatchRequest:
+      type: object
+      properties:
+        startsAtLocal: { type: string, format: time, nullable: true }
+        endsAtLocal: { type: string, format: time, nullable: true }
+        validFrom: { type: string, format: date, nullable: true }
+        validUntil: { type: string, format: date, nullable: true }
+        participantsCount: { type: integer, minimum: 1, nullable: true }
+        status: { type: string, nullable: true, enum: [ACTIVE, CANCELLED] }
+    ReservationSeries:
+      type: object
+      required: [id, companyId, facilityId, createdBy, weekday, startsAtLocal, endsAtLocal, validFrom, validUntil, status]
+      properties:
+        id: { type: string, format: uuid }
+        companyId: { type: string, format: uuid }
+        facilityId: { type: string, format: uuid }
+        createdBy: { type: string, format: uuid }
+        weekday: { type: integer }
+        startsAtLocal: { type: string }
+        endsAtLocal: { type: string }
+        validFrom: { type: string, format: date }
+        validUntil: { type: string, format: date }
+        participantsCount: { type: integer, nullable: true }
+        status: { type: string, enum: [ACTIVE, CANCELLED] }
+        createdAt: { type: string, format: date-time, nullable: true }
+    ReservationSeriesDetails:
+      type: object
+      required: [series, occurrences]
+      properties:
+        series: { $ref: '#/components/schemas/ReservationSeries' }
+        company:
+          type: object
+          nullable: true
+          properties:
+            id: { type: string, format: uuid }
+            name: { type: string }
+            contactName: { type: string, nullable: true }
+            contactEmail: { type: string, nullable: true }
+            contactPhone: { type: string, nullable: true }
+            notes: { type: string, nullable: true }
+            createdAt: { type: string, format: date-time, nullable: true }
+        occurrences:
+          type: array
+          items:
+            type: object
+            required: [id, startsAt, endsAt, status]
+            properties:
+              id: { type: string, format: uuid }
+              startsAt: { type: string, format: date-time }
+              endsAt: { type: string, format: date-time }
+              status: { type: string }
+    SeriesCreateResponse:
+      type: object
+      required: [series, createdOccurrences]
+      properties:
+        series: { $ref: '#/components/schemas/ReservationSeries' }
+        createdOccurrences: { type: integer }
+    SeriesConflictsResponse:
+      type: object
+      required: [code, message, conflicts]
+      properties:
+        code: { type: string, example: SERIES_CONFLICTS }
+        message: { type: string }
+        conflicts:
+          type: array
+          items:
+            type: object
+            required: [startsAt, endsAt, reason]
+            properties:
+              startsAt: { type: string, format: date-time }
+              endsAt: { type: string, format: date-time }
+              reason: { type: string }
+    CancelSeriesRequest:
+      type: object
+      properties:
+        scope: { type: string, enum: [all, future], default: all }
+    CancelSeriesResponse:
+      type: object
+      required: [seriesId, cancelledReservations, seriesStatus]
+      properties:
+        seriesId: { type: string, format: uuid }
+        cancelledReservations: { type: integer }
+        seriesStatus: { type: string, enum: [ACTIVE, CANCELLED] }

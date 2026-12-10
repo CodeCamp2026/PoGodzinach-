@@ -43,7 +43,7 @@ Pracujemy równolegle w czterech obszarach. Backend Core oraz Reservations & Acc
 - Osoba 2 nie implementuje logiki przyznawania dostępu — ekran operatora wyświetla wyłącznie wynik zwrócony przez backend.
 - Osoba 3 przygotowuje i wykonuje testy oraz integrację; nie przejmuje na stałe implementacji funkcji należących do backendu lub frontendów.
 - Osoba 4 nie decyduje, czy użytkownik może wejść — aplikacja prezentuje kod/poświadczenie, a decyzję podejmuje backend.
-- Weryfikacja QR i NFC korzysta z jednego endpointu i tej samej logiki backendowej. Różni się tylko sposób odczytu credential przez operatora.
+- QR i NFC używają wspólnej backendowej walidacji dostępu; mobilka używa istniejącego kontraktu dla danego przepływu. Nie zmieniaj API bez uzgodnienia z właścicielem backendu.
 
 ---
 
@@ -61,72 +61,74 @@ Pracujemy równolegle w czterech obszarach. Backend Core oraz Reservations & Acc
 
 | ID | Zadanie | Priorytet | Właściciel | Status |
 |---|---|---|---|---|
-| B-001 | Utworzyć konfigurację aplikacji Kotlin/JVM | P0 | Osoba 1 | TODO |
-| B-002 | Skonfigurować PostgreSQL i migracje | P0 | Osoba 1 | TODO |
-| B-003 | Utworzyć encję użytkownika i logowanie | P0 | Osoba 1 | TODO |
-| B-004 | Dodać role MOSIR_ADMIN, SCHOOL_DIRECTOR, SCHOOL_OPERATOR, USER | P0 | Osoba 1 | TODO |
-| B-005 | Zaimplementować kontrolę dostępu do endpointów | P0 | Osoba 1 | TODO |
-| B-006 | Dodać obsługę błędów API w jednym formacie | P1 | Osoba 1 | TODO |
+| B-001 | Utworzyć konfigurację aplikacji Kotlin/JVM | P0 | Osoba 1 | DONE |
+| B-002 | Skonfigurować PostgreSQL i migracje | P0 | Osoba 1 | DONE |
+| B-003 | Utworzyć encję użytkownika i logowanie | P0 | Osoba 1 | DONE |
+| B-004 | Dodać role MOSIR_ADMIN, SCHOOL_DIRECTOR, SCHOOL_OPERATOR, USER | P0 | Osoba 1 | DONE |
+| B-005 | Zaimplementować kontrolę dostępu do endpointów | P0 | Osoba 1 | DONE |
+| B-006 | Dodać obsługę błędów API w jednym formacie | P1 | Osoba 1 | DONE |
 
 ## 3. Placówki i obiekty
 
 | ID | Zadanie | Priorytet | Właściciel | Status |
 |---|---|---|---|---|
-| B-010 | Model i migracja `schools` | P0 | Osoba 1 | TODO |
-| B-011 | Model i migracja `facilities` | P0 | Osoba 1 | TODO |
-| B-012 | Endpointy CRUD placówek dla MOSiR | P0 | Osoba 1 | TODO |
-| B-013 | Endpointy CRUD/dezaktywacji obiektów dla MOSiR | P0 | Osoba 1 | TODO |
-| B-014 | Endpoint generowania jednorazowego tokenu dyrektora | P0 | Osoba 1 | TODO |
-| B-015 | Endpoint aktywacji dyrektora | P0 | Osoba 1 | TODO |
+| B-010 | Model i migracja `schools` | P0 | Osoba 1 | DONE |
+| B-011 | Model i migracja `facilities` | P0 | Osoba 1 | DONE |
+| B-012 | Endpointy CRUD placówek dla MOSiR | P0 | Osoba 1 | DONE |
+| B-013 | Endpointy CRUD/dezaktywacji obiektów dla MOSiR | P0 | Osoba 1 | DONE |
+| B-014 | Endpoint generowania jednorazowego tokenu dyrektora | P0 | Osoba 1 | DONE |
+| B-015 | Endpoint aktywacji dyrektora | P0 | Osoba 1 | DONE |
 
 ## 4. Szkoła i dostępność
 
 | ID | Zadanie | Priorytet | Właściciel | Status |
 |---|---|---|---|---|
-| B-020 | Model `school_memberships` | P0 | Osoba 1 | TODO |
-| B-021 | Dodawanie i usuwanie operatora wejścia przez dyrektora | P0 | Osoba 1 | TODO |
-| B-022 | Model `availability_slots` z dwoma statusami | P0 | Osoba 1 | TODO |
-| B-023 | Walidacja kroku 30 minut | P0 | Osoba 1 | TODO |
-| B-024 | Walidacja minimalnej rezerwacji 60 minut | P0 | Osoba 1 | TODO |
-| B-025 | Endpoint odczytu dostępności obiektu | P0 | Osoba 1 | TODO |
-| B-026 | Endpoint zapisu dostępności/niedostępności | P0 | Osoba 1 | TODO |
-| B-027 | Testy uprawnień operatora — brak dostępu do zarządzania | P0 | Osoba 1 | TODO |
+| B-020 | Model `school_memberships` | P0 | Osoba 1 | DONE |
+| B-021 | Dodawanie i usuwanie operatora wejścia przez dyrektora | P0 | Osoba 1 | DONE |
+| B-022 | Model `availability_slots` z dwoma statusami | P0 | Osoba 1 | DONE |
+| B-023 | Walidacja kroku 30 minut | P0 | Osoba 1 | DONE |
+| B-024 | Walidacja minimalnej rezerwacji 60 minut | P0 | Osoba 1 | DONE |
+| B-025 | Endpoint odczytu dostępności obiektu | P0 | Osoba 1 | DONE |
+| B-026 | Endpoint zapisu dostępności/niedostępności | P0 | Osoba 1 | DONE |
+| B-027 | Testy uprawnień operatora — brak dostępu do zarządzania | P0 | Osoba 1 | DONE |
 
 ## 5. Rezerwacje
 
 | ID | Zadanie | Priorytet | Właściciel | Status |
 |---|---|---|---|---|
-| B-030 | Model `reservations` | P0 | Osoba 1 | TODO |
-| B-031 | Tworzenie rezerwacji indywidualnej | P0 | Osoba 1 | TODO |
-| B-032 | Tworzenie rezerwacji grupowej z liczbą uczestników | P1 | Osoba 1 | TODO |
-| B-033 | Wymuszenie ceny 0.00 po stronie backendu | P0 | Osoba 1 | TODO |
-| B-034 | Anulowanie rezerwacji | P1 | Osoba 1 | TODO |
-| B-035 | Zabezpieczenie przed równoczesną rezerwacją tego samego terminu | P0 | Osoba 1 | TODO |
-| B-036 | Lista własnych rezerwacji użytkownika | P1 | Osoba 1 | TODO |
-| B-037 | Testy kolizji, czasu i dostępności | P0 | Osoba 1 | TODO |
+| B-030 | Model `reservations` | P0 | Osoba 1 | DONE |
+| B-031 | Tworzenie rezerwacji indywidualnej | P0 | Osoba 1 | DONE |
+| B-032 | Tworzenie rezerwacji grupowej z liczbą uczestników | P1 | Osoba 1 | DONE |
+| B-033 | Wymuszenie ceny 0.00 po stronie backendu | P0 | Osoba 1 | DONE |
+| B-034 | Anulowanie rezerwacji | P1 | Osoba 1 | DONE |
+| B-035 | Zabezpieczenie przed równoczesną rezerwacją tego samego terminu | P0 | Osoba 1 | DONE |
+| B-036 | Lista własnych rezerwacji użytkownika | P1 | Osoba 1 | DONE |
+| B-037 | Testy kolizji, czasu i dostępności | P0 | Osoba 1 | DONE |
 
 ## 6. Rezerwacje firmowe cykliczne
 
 | ID | Zadanie | Priorytet | Właściciel | Status |
 |---|---|---|---|---|
-| B-040 | Model `companies` | P1 | Osoba 1 | TODO |
-| B-041 | Model `reservation_series` | P1 | Osoba 1 | TODO |
-| B-042 | Generowanie dat wystąpień serii | P1 | Osoba 1 | TODO |
-| B-043 | Wykrywanie kolizji dla wszystkich wystąpień | P1 | Osoba 1 | TODO |
-| B-044 | Zapis wystąpień jako osobnych rezerwacji | P1 | Osoba 1 | TODO |
-| B-045 | Anulowanie serii lub przyszłych wystąpień | P2 | Osoba 1 | TODO |
+| B-040 | Model `companies` | P1 | Osoba 1 | DONE |
+| B-041 | Model `reservation_series` | P1 | Osoba 1 | DONE |
+| B-042 | Generowanie dat wystąpień serii | P1 | Osoba 1 | DONE |
+| B-043 | Wykrywanie kolizji dla wszystkich wystąpień | P1 | Osoba 1 | DONE |
+| B-044 | Zapis wystąpień jako osobnych rezerwacji | P1 | Osoba 1 | DONE |
+| B-045 | Anulowanie serii lub przyszłych wystąpień | P2 | Osoba 1 | DONE |
 
 ## 7. QR/NFC
 
 | ID | Zadanie | Priorytet | Właściciel | Status |
 |---|---|---|---|---|
-| B-050 | Model `access_tokens` | P0 | Osoba 1 | TODO |
-| B-051 | Generowanie losowego tokenu dostępu | P0 | Osoba 1 | TODO |
-| B-052 | Weryfikacja tokenu, rezerwacji, czasu i obiektu | P0 | Osoba 1 | TODO |
-| B-053 | Unieważnianie tokenu po anulowaniu rezerwacji | P0 | Osoba 1 | TODO |
-| B-054 | Endpoint wejścia i wyjścia | P1 | Osoba 1 | TODO |
-| B-055 | Testy tokenu wygasłego, unieważnionego i niepasującego do obiektu | P0 | Osoba 1 | TODO |
+| B-050 | Model `access_tokens` | P0 | Osoba 1 | DONE |
+| B-051 | Generowanie losowego tokenu dostępu | P0 | Osoba 1 | DONE |
+| B-052 | Weryfikacja tokenu, rezerwacji, czasu i obiektu | P0 | Osoba 1 | DONE |
+| B-053 | Unieważnianie tokenu po anulowaniu rezerwacji | P0 | Osoba 1 | DONE |
+| B-054 | Endpoint wejścia i wyjścia | P1 | Osoba 1 | DONE |
+| B-055 | Testy tokenu wygasłego, unieważnionego i niepasującego do obiektu | P0 | Osoba 1 | DONE |
 | B-056 | Nie tworzyć tabeli `access_logs` | P0 | Osoba 1 | DONE — decyzja |
+| B-057 | Challenge QR operatora: 60 s, hash-only, jedno użycie, status i retencja 5 min | P0 | Osoba 1 | DONE |
+| B-058 | Check-in mieszkańca: własność tokenu, rezerwacja, czas, obiekt i kierunek | P0 | Osoba 1 | DONE |
 
 ## 8. Aplikacja mobilna
 
@@ -140,8 +142,8 @@ Pracujemy równolegle w czterech obszarach. Backend Core oraz Reservations & Acc
 | M-006 | Formularz rezerwacji indywidualnej | P0 | Osoba 4 | TODO |
 | M-007 | Formularz rezerwacji grupowej | P1 | Osoba 4 | TODO |
 | M-008 | Lista rezerwacji | P1 | Osoba 4 | TODO |
-| M-009 | Prezentacja kodu QR | P0 | Osoba 4 | TODO |
-| M-010 | Integracja/ekran procesu NFC | P1 | Osoba 4 | TODO |
+| M-009 | QR operatora → skan użytkownika → check-in i wynik | P0 | Osoba 4 | DONE — kod; brak testu urządzeń |
+| M-010 | Android HCE użytkownika + czytnik NFC operatora, fallback QR | P1 | Osoba 4 | DONE — kod; brak testu urządzeń |
 
 ## 9. Panel webowy
 

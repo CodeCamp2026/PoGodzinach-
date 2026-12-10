@@ -25,7 +25,8 @@ Przed rozpoczęciem pracy:
 - Dostępność ma tylko `AVAILABLE` i `UNAVAILABLE`.
 - Kalendarz: krok 30 minut; minimalna rezerwacja 60 minut.
 - Harmonogram jest ręczny; bez automatycznego wyliczania z planu lekcji.
-- Operator szkoły ma wyłącznie ekran QR/NFC.
+- Operator szkoły ma wyłącznie ekran kontroli: jednorazowy QR albo czytnik NFC HCE na Androidzie, zawsze z decyzją backendu.
+- Mieszkaniec skanuje QR operatora; Android może emulować kartę HCE. iOS i Expo Go używają fallbacku QR; nie udawaj NFC tagiem NDEF.
 - Nie twórz tabeli `access_logs`.
 
 ## Praca z API i bazą
@@ -34,7 +35,7 @@ Przed rozpoczęciem pracy:
 - Waliduj uprawnienia po stronie backendu.
 - Zabezpieczaj rezerwacje przed wyścigami i kolizjami.
 - Nie przyjmuj ceny ani roli od klienta jako zaufanych danych.
-- Tokeny QR/NFC muszą być losowe, ograniczone czasowo i weryfikowane przez backend.
+- Tokeny dostępu i QR challenge muszą być losowe, ograniczone czasowo i weryfikowane przez backend.
 
 ## Po zakończeniu
 

@@ -1,0 +1,45 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: pogodzinach
+      POSTGRES_USER: pogodzinach
+      POSTGRES_PASSWORD: pogodzinach
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pogodzinach -d pogodzinach"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: jdbc:postgresql://postgres:5432/pogodzinach
+      DATABASE_USERNAME: pogodzinach
+      DATABASE_PASSWORD: pogodzinach
+    ports:
+      - "8080:8080"
+
+  swagger-ui:
+    image: swaggerapi/swagger-ui
+    restart: unless-stopped
+    environment:
+      SWAGGER_JSON: /openapi.yaml
+    ports:
+      - "8083:8080"
+    volumes:
+      - ./backend/openapi.yaml:/usr/share/nginx/html/openapi.yaml:ro
+
+volumes:
+  postgres_data:

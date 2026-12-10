@@ -51,8 +51,9 @@ Jeżeli dokumenty są sprzeczne, nie wybieraj samodzielnie jednej wersji. Zgło�
 - Rezerwacje indywidualne i grupowe są w zakresie MVP.
 - Rezerwacje cykliczne dla firm tworzy dyrektor po uzgodnieniu z firmą.
 - Dyrektor może nadać pracownikowi uprawnienia operatora wejścia.
-- Operator wejścia ma tylko ekran skanowania QR i obsługę procesu NFC. Nie dostaje panelu szkoły.
-- QR/NFC musi być weryfikowane przez backend.
+- Operator wejścia ma wyłącznie ekran kontroli: wyświetla challenge QR albo czyta kartę HCE na Androidzie i pokazuje decyzję backendu. Nie dostaje panelu szkoły.
+- Mieszkaniec skanuje kod QR pracownika albo przykłada telefon Android z aktywnym HCE do telefonu operatora. iOS/Expo Go/brak obsługi HCE musi mieć fallback QR. Nie używaj zwykłego NFC tagu.
+- NFC przenosi wyłącznie nieprzezroczyste poświadczenie; bez danych osobowych/rezerwacji. Backend pozostaje jedynym miejscem decyzji.
 - Nie twórz tabeli `access_logs`; została świadomie wyłączona dla uproszczenia.
 - Statystyki MOSiR są nice-to-have, nie blokują MVP.
 - Nie implementuj automatycznego generowania wolnych terminów na podstawie planu lekcji.
@@ -62,18 +63,19 @@ Jeżeli dokumenty są sprzeczne, nie wybieraj samodzielnie jednej wersji. Zgło�
 - Nigdy nie zapisuj haseł w postaci jawnej.
 - Nie umieszczaj sekretów, kluczy API ani haseł w repozytorium.
 - Token aktywacyjny dyrektora powinien być jednorazowy, losowy, ograniczony czasowo i przechowywany bezpiecznie (preferowany hash tokenu).
-- Token QR/NFC nie może być przewidywalnym ID rezerwacji.
+- Token dostępu i QR challenge nie mogą być przewidywalnymi ID. Challenge: ≥128 bitów, hash-only, 60 s, jednorazowy.
 - Nie ufaj danym z aplikacji klienckiej; uprawnienia i dostępność sprawdzaj w backendzie.
 - Każdy endpoint administracyjny musi sprawdzać rolę i zakres placówki.
 - Operator wejścia nie może wywoływać endpointów zarządzania szkołą.
-- Nie loguj tokenów QR/NFC ani danych uwierzytelniających.
+- Nie loguj tokenów dostępu, kodów challenge ani danych uwierzytelniających.
+- HCE aktywuj tylko na ekranie użytkownika, ogranicz czas/odczyty i czyść poświadczenie przy wyjściu z ekranu.
 - Przy rezerwacji sprawdzaj kolizje w sposób odporny na równoczesne żądania.
 
 ## 6. Testy i jakość
 
 - Dodaj lub zaktualizuj testy dla każdej zmiany logiki biznesowej.
 - Testuj przypadki negatywne, nie tylko poprawny scenariusz.
-- Szczególnie testuj: nakładające się rezerwacje, minimalny czas 60 minut, krok 30 minut, statusy dostępności, uprawnienia operatora i wygasłe/anulowane tokeny.
+- Szczególnie testuj: nakładające się rezerwacje, minimalny czas 60 minut, krok 30 minut, statusy dostępności, uprawnienia operatora, wygasłe/anulowane tokeny i wygasłe/użyte challenge.
 - Uruchom testy właściwego modułu po zmianie.
 - Przed zakończeniem zadania uruchom dostępne lint/typecheck/test/build, jeśli projekt je udostępnia.
 - Zgłoś dokładnie, co zostało uruchomione i jaki był wynik.
