@@ -52,6 +52,31 @@ object ReservationValidation {
     }
 }
 
+object ReservationPolicy {
+    fun parseType(raw: String): ReservationType {
+        val type = try {
+            ReservationType.valueOf(raw.trim().uppercase())
+        } catch (e: IllegalArgumentException) {
+            throw IllegalArgumentException("Nieprawidłowy typ rezerwacji")
+        }
+        if (type == ReservationType.COMPANY) {
+            throw IllegalArgumentException("Rezerwacje firmowe tworzy dyrektor w osobnym endpointcie")
+        }
+        return type
+    }
+
+    fun participantsCount(type: ReservationType, requested: Int): Int = when (type) {
+        ReservationType.INDIVIDUAL -> 1
+        ReservationType.GROUP -> {
+            if (requested < 2) {
+                throw IllegalArgumentException("Rezerwacja grupowa wymaga co najmniej 2 uczestników")
+            }
+            requested
+        }
+        ReservationType.COMPANY -> throw IllegalArgumentException("Nieobsługiwany typ rezerwacji")
+    }
+}
+
 object AvailabilityCoverage {
     /**
      * Sprawdza, czy suma przedziałów AVAILABLE w pełni pokrywa [start, end).

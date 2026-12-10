@@ -5,9 +5,8 @@ import java.util.UUID
 class ReservationService(private val reservationRepository: ReservationRepository) {
 
     fun createReservation(userId: UUID, request: CreateReservationRequest): Reservation {
-        if (request.type.uppercase() != ReservationType.INDIVIDUAL.name) {
-            throw IllegalArgumentException("Obsługiwany jest tylko typ INDIVIDUAL")
-        }
+        val type = ReservationPolicy.parseType(request.type)
+        val participantsCount = ReservationPolicy.participantsCount(type, request.participantsCount)
 
         val facilityId = ReservationValidation.parseUuid(request.facilityId, "facilityId")
         val startsAt = ReservationValidation.parseInstant(request.startsAt, "startsAt")
@@ -17,10 +16,10 @@ class ReservationService(private val reservationRepository: ReservationRepositor
         val reservation = Reservation(
             facilityId = facilityId,
             userId = userId,
-            type = ReservationType.INDIVIDUAL,
+            type = type,
             startsAt = startsAt,
             endsAt = endsAt,
-            participantsCount = 1,
+            participantsCount = participantsCount,
             price = java.math.BigDecimal("0.00"),
             status = ReservationStatus.CONFIRMED,
             createdBy = userId
