@@ -20,7 +20,8 @@ class AccessRouter(
     private val authRouter: AuthRouter,
     private val userRepository: UserRepository,
     private val facilityRepository: FacilityRepository,
-    private val membershipRepository: SchoolMembershipRepository
+    private val membershipRepository: SchoolMembershipRepository,
+    private val accessEventRepository: AccessEventRepository
 ) {
     fun Route.accessRoutes() {
         route("/api/v1") {
@@ -50,6 +51,43 @@ class AccessRouter(
                 val auth = requireAuthenticatedUser(call) ?: return@get
                 val tokens = accessService.listMyTokens(auth.userId)
                 call.respond(HttpStatusCode.OK, AccessTokenListResponse(items = tokens))
+            }
+
+            get("/access/my-history") {
+                val auth = requireAuthenticatedUser(call) ?: return@get
+                val limit = parseLimit(call.request.queryParameters["limit"])
+                val events = accessEventRepository.listByUser(auth.userId, limit)
+                call.respond(HttpStatusCode.OK, AccessEventListResponse(items = events))
+            }
+
+            get("/facilities/{facilityId}/access-events") {
+                val auth = requireAuthenticatedUser(call) ?: return@get
+                if (auth.role !in FACILITY_EVENT_ROLES) {
+                    call.respond(HttpStatusCode.Forbidden, ApiError("FORBIDDEN", "Brak uprawnień do podglądu logów dostępu"))
+                    return@get
+                }
+                val facilityId = parseUuid(call.parameters["facilityId"], "facilityId") ?: run {
+                    call.respond(HttpStatusCode.BadRequest, ApiError("INVALID_ID", "Nieprawidłowe facilityId"))
+                    return@get
+                }
+                val facility = facilityRepository.findById(facilityId)
+                if (facility == null || !facility.isActive) {
+                    call.respond(HttpStatusCode.NotFound, ApiError("FACILITY_NOT_FOUND", "Nie znaleziono aktywnego obiektu"))
+                    return@get
+                }
+                val membership = membershipRepository.findBySchoolAndUser(facility.schoolId, auth.userId)
+                val allowed = when (auth.role) {
+                    "MOSIR_ADMIN" -> true
+                    "SCHOOL_DIRECTOR" -> membership?.role == SchoolMembership.DIRECTOR
+                    else -> false
+                }
+                if (!allowed) {
+                    call.respond(HttpStatusCode.Forbidden, ApiError("FORBIDDEN", "Brak uprawnień do tego obiektu"))
+                    return@get
+                }
+                val limit = parseLimit(call.request.queryParameters["limit"])
+                val events = accessEventRepository.listByFacility(facilityId, limit)
+                call.respond(HttpStatusCode.OK, AccessEventListResponse(items = events))
             }
 
             post("/access/challenges") {
@@ -131,6 +169,26 @@ class AccessRouter(
                     return@post
                 }
                 val request = call.receive<VerifyAccessRequest>()
+                val facilityId = parseUuid(request.facilityId, "facilityId") ?: run {
+                    call.respond(HttpStatusCode.BadRequest, ApiError("INVALID_ID", "Nieprawidłowe facilityId"))
+                    return@post
+                }
+                val facility = facilityRepository.findById(facilityId)
+                if (facility == null || !facility.isActive) {
+                    call.respond(HttpStatusCode.NotFound, ApiError("FACILITY_NOT_FOUND", "Nie znaleziono aktywnego obiektu"))
+                    return@post
+                }
+                val membership = membershipRepository.findBySchoolAndUser(facility.schoolId, auth.userId)
+                val allowed = when (auth.role) {
+                    "MOSIR_ADMIN" -> true
+                    "SCHOOL_DIRECTOR" -> membership?.role == SchoolMembership.DIRECTOR
+                    "SCHOOL_OPERATOR" -> membership?.role == SchoolMembership.OPERATOR
+                    else -> false
+                }
+                if (!allowed) {
+                    call.respond(HttpStatusCode.Forbidden, ApiError("FORBIDDEN", "Brak uprawnień do tego obiektu"))
+                    return@post
+                }
                 val result = accessService.verify(request)
                 // Backend zwraca decyzję; 200 dla obu przypadków (granted/denied) - decyzja jest w body.
                 call.respond(HttpStatusCode.OK, result)
@@ -161,6 +219,11 @@ class AccessRouter(
         }
     }
 
+    private fun parseLimit(value: String?): Int {
+        val parsed = value?.toIntOrNull() ?: 50
+        return parsed.coerceIn(1, 200)
+    }
+
     private data class AuthenticatedUser(val userId: UUID, val role: String)
 
     companion object {
@@ -168,5 +231,6 @@ class AccessRouter(
         private val DIRECTIONS = setOf("ENTRY", "EXIT")
         private const val QR_PREFIX = "pgd-access:v1:"
         private val ALLOWED_VERIFY_ROLES = setOf("SCHOOL_OPERATOR", "SCHOOL_DIRECTOR", "MOSIR_ADMIN")
+        private val FACILITY_EVENT_ROLES = setOf("SCHOOL_DIRECTOR", "MOSIR_ADMIN")
     }
 }

@@ -1,0 +1,70 @@
+import { useState } from 'react';
+import { Link, useParams } from 'react-router';
+import * as api from '../../api/endpoints';
+import { useAuth } from '../../auth/AuthContext';
+import { ErrorBox, Layout, Tabs } from '../../components/Layout';
+import { useLoad } from '../../lib/useLoad';
+import { DashboardSection } from '../dashboard/DashboardSection';
+import { WeekCalendar } from './WeekCalendar';
+import { CompanySeriesSection } from './CompanySeriesSection';
+import { OperatorsSection } from './OperatorsSection';
+import { ReservationsSection } from './ReservationsSection';
+
+type Tab = 'dashboard' | 'calendar' | 'reservations' | 'operators' | 'companies';
+
+// Panel szkoły. Dyrektor widzi swoją placówkę; MOSiR wchodzi do dowolnej przez /mosir/schools/:schoolId
+// i ma te same uprawnienia co dyrektor (ARCHITECTURE §4 — MOSiR ma uprawnienia nadrzędne).
+export function SchoolPage() {
+  const { user } = useAuth();
+  const params = useParams();
+  const isMosir = user?.role === 'MOSIR_ADMIN';
+  const schoolId = (isMosir ? params.schoolId : user?.schoolId) ?? '';
+  const [tab, setTab] = useState<Tab>('dashboard');
+  const { data: allFacilities, error, loading } = useLoad(() => api.listSchoolFacilities(schoolId), [schoolId]);
+  const { data: school } = useLoad(() => (isMosir && schoolId ? api.getSchool(schoolId) : Promise.resolve(null)), [schoolId, isMosir]);
+  const facilities = (allFacilities ?? []).filter((f) => f.isActive);
+
+  return (
+    <Layout title={school ? `Panel szkoły — ${school.name}` : 'Panel szkoły'}>
+      {isMosir && (
+        <p className="mosir-bar">
+          <Link to="/mosir">← Panel MOSiR</Link>
+          <span className="badge">Zarządzasz jako MOSiR</span>
+        </p>
+      )}
+      <Tabs
+        tabs={[
+          { id: 'dashboard', label: 'Pulpit' },
+          { id: 'calendar', label: 'Kalendarz dostępności' },
+          { id: 'reservations', label: 'Rezerwacje' },
+          { id: 'operators', label: 'Operatorzy wejścia' },
+          { id: 'companies', label: 'Rezerwacje firmowe' },
+        ]}
+        active={tab}
+        onChange={setTab}
+      />
+      {!schoolId && <ErrorBox message="Konto nie jest przypisane do żadnej placówki." />}
+      <ErrorBox message={error} />
+      {loading && <p className="muted">Ładowanie…</p>}
+      {schoolId && allFacilities && (
+        <>
+          {tab === 'dashboard' && (
+            <DashboardSection
+              scope={{ kind: 'school', schoolId }}
+              actions={[
+                { label: 'Kalendarz dostępności', onClick: () => setTab('calendar') },
+                { label: 'Rezerwacje', onClick: () => setTab('reservations') },
+                { label: 'Operatorzy wejścia', onClick: () => setTab('operators') },
+                { label: 'Rezerwacje firmowe', onClick: () => setTab('companies') },
+              ]}
+            />
+          )}
+          {tab === 'calendar' && <WeekCalendar schoolId={schoolId} facilities={facilities} />}
+          {tab === 'reservations' && <ReservationsSection schoolId={schoolId} facilities={facilities} />}
+          {tab === 'operators' && <OperatorsSection schoolId={schoolId} />}
+          {tab === 'companies' && <CompanySeriesSection facilities={facilities} />}
+        </>
+      )}
+    </Layout>
+  );
+}

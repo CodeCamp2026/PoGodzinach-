@@ -1,6 +1,8 @@
 import * as SecureStore from 'expo-secure-store';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
+import { forgetAllCredentials } from '@/features/access/credentials';
+
 import * as authApi from '../api/auth';
 import { ApiError, setAuthToken, setUnauthorizedHandler } from '../api/client';
 import type { LoginRequest, RegisterRequest, User } from '../api/types';
@@ -95,6 +97,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch {
       // Wylogowanie lokalne ma się udać nawet bez połączenia z serwerem.
     }
+    await forgetAllCredentials();
     await clearSession();
   }, [clearSession]);
 

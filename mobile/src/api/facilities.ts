@@ -1,12 +1,17 @@
 import { api } from './client';
+import { ApiError } from './errors';
 import type { Facility, FacilityAvailability, FacilityFilters, IsoDateTime, Uuid } from './types';
 
-export function getFacilities(filters: FacilityFilters = {}): Promise<Facility[]> {
-  return api<Facility[]>('/facilities', { query: filters });
+export async function getFacilities({ type, schoolId }: FacilityFilters = {}): Promise<Facility[]> {
+  const facilities = await api<Facility[]>('/facilities', { query: { schoolId } });
+  return type ? facilities.filter((f) => f.type === type) : facilities;
 }
 
-export function getFacility(id: Uuid): Promise<Facility> {
-  return api<Facility>(`/facilities/${encodeURIComponent(id)}`);
+/** Backend nie ma GET /facilities/{id}, więc wybieramy obiekt z publicznej listy. */
+export async function getFacility(id: Uuid): Promise<Facility> {
+  const facility = (await getFacilities()).find((f) => f.id === id);
+  if (!facility) throw new ApiError('FACILITY_NOT_FOUND', 'Nie znaleziono obiektu.', 404);
+  return facility;
 }
 
 /**

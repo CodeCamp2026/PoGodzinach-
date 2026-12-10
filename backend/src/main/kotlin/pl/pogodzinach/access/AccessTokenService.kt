@@ -9,7 +9,8 @@ import java.util.UUID
 
 class AccessTokenService(
     private val repo: AccessTokenRepository,
-    private val accessBuffer: Duration = DEFAULT_ACCESS_BUFFER
+    private val accessBuffer: Duration = DEFAULT_ACCESS_BUFFER,
+    private val eventRepository: AccessEventRepository? = null
 ) {
     companion object {
         private const val TOKEN_BYTES = 32
@@ -165,14 +166,27 @@ class AccessTokenService(
 
         // Tylko poprawne skanowanie zużywa kierunek (ENTRY/EXIT).
         return when (val consumed = repo.consumeScan(token.id!!, now)) {
-            is ScanConsumeResult.Consumed -> VerifyAccessResponse(
-                granted = true,
-                result = "ACCESS_GRANTED",
-                direction = consumed.direction,
-                reason = null,
-                facilityName = grantedCtx.facilityName,
-                validUntil = token.validUntil.toString()
-            )
+            is ScanConsumeResult.Consumed -> {
+                eventRepository?.record(
+                    AccessEvent(
+                        facilityId = facilityId,
+                        reservationId = token.reservationId,
+                        userId = token.userId,
+                        direction = consumed.direction,
+                        method = method,
+                        result = "GRANTED"
+                    ),
+                    now = now
+                )
+                VerifyAccessResponse(
+                    granted = true,
+                    result = "ACCESS_GRANTED",
+                    direction = consumed.direction,
+                    reason = null,
+                    facilityName = grantedCtx.facilityName,
+                    validUntil = token.validUntil.toString()
+                )
+            }
             ScanConsumeResult.AlreadyUsed -> deny("TOKEN_ALREADY_USED")
             ScanConsumeResult.NotFound -> deny("TOKEN_INVALID")
         }

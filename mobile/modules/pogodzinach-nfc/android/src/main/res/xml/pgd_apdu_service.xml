@@ -1,0 +1,8 @@
+<host-apdu-service xmlns:android="http://schemas.android.com/apk/res/android"
+  android:description="@string/pgd_hce_service"
+  android:requireDeviceUnlock="true">
+  <!-- AID zgodny z AccessProtocol.AID (prywatny zakres F0…). -->
+  <aid-group android:category="other" android:description="@string/pgd_hce_service">
+    <aid-filter android:name="F05047445A414343" />
+  </aid-group>
+</host-apdu-service>

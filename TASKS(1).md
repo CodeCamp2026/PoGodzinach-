@@ -43,7 +43,7 @@ Pracujemy równolegle w czterech obszarach. Backend Core oraz Reservations & Acc
 - Osoba 2 nie implementuje logiki przyznawania dostępu — ekran operatora wyświetla wyłącznie wynik zwrócony przez backend.
 - Osoba 3 przygotowuje i wykonuje testy oraz integrację; nie przejmuje na stałe implementacji funkcji należących do backendu lub frontendów.
 - Osoba 4 nie decyduje, czy użytkownik może wejść — aplikacja prezentuje kod/poświadczenie, a decyzję podejmuje backend.
-- Weryfikacja QR i NFC korzysta z jednego endpointu i tej samej logiki backendowej. Różni się tylko sposób odczytu credential przez operatora.
+- QR i NFC używają wspólnej backendowej walidacji dostępu; mobilka używa istniejącego kontraktu dla danego przepływu. Nie zmieniaj API bez uzgodnienia z właścicielem backendu.
 
 ---
 
@@ -142,22 +142,24 @@ Pracujemy równolegle w czterech obszarach. Backend Core oraz Reservations & Acc
 | M-006 | Formularz rezerwacji indywidualnej | P0 | Osoba 4 | TODO |
 | M-007 | Formularz rezerwacji grupowej | P1 | Osoba 4 | TODO |
 | M-008 | Lista rezerwacji | P1 | Osoba 4 | TODO |
-| M-009 | Prezentacja kodu QR | P0 | Osoba 4 | TODO |
-| M-010 | Integracja/ekran procesu NFC | P1 | Osoba 4 | TODO |
+| M-009 | QR operatora → skan użytkownika → check-in i wynik | P0 | Osoba 4 | DONE — kod; brak testu urządzeń |
+| M-010 | Android HCE użytkownika + czytnik NFC operatora, fallback QR | P1 | Osoba 4 | DONE — kod; brak testu urządzeń |
 
 ## 9. Panel webowy
 
 | ID | Zadanie | Priorytet | Właściciel | Status |
 |---|---|---|---|---|
-| W-001 | Konfiguracja aplikacji webowej | P0 | Osoba 2 | TODO |
-| W-002 | Logowanie i routing według roli | P0 | Osoba 2 | TODO |
-| W-003 | Panel MOSiR — placówki | P0 | Osoba 2 | TODO |
-| W-004 | Panel MOSiR — obiekty | P0 | Osoba 2 | TODO |
-| W-005 | Panel szkoły — kalendarz dostępności | P0 | Osoba 2 | TODO |
-| W-006 | Panel szkoły — rezerwacje | P1 | Osoba 2 | TODO |
-| W-007 | Zarządzanie operatorami wejścia | P1 | Osoba 2 | TODO |
-| W-008 | Formularz rezerwacji cyklicznej firmy | P1 | Osoba 2 | TODO |
-| W-009 | Dedykowany ekran operatora QR/NFC | P0 | Osoba 2 | TODO |
+| W-001 | Konfiguracja aplikacji webowej | P0 | Osoba 2 | DONE — React + Vite + React Router; `npm run build` OK |
+| W-002 | Logowanie i routing według roli | P0 | Osoba 2 | IN_PROGRESS — UI gotowe na mockach (+ aktywacja dyrektora); czeka na API i T-002 |
+| W-003 | Panel MOSiR — placówki | P0 | Osoba 2 | IN_PROGRESS — UI gotowe na mockach; czeka na API |
+| W-004 | Panel MOSiR — obiekty | P0 | Osoba 2 | IN_PROGRESS — UI gotowe na mockach; czeka na API |
+| W-005 | Panel szkoły — kalendarz dostępności | P0 | Osoba 2 | IN_PROGRESS — widok tygodnia (przeciąganie), UI gotowe na mockach; czeka na API i T-003 |
+| W-006 | Panel szkoły — rezerwacje | P1 | Osoba 2 | IN_PROGRESS — UI gotowe na mockach; brak endpointu listy rezerwacji szkoły w ARCHITECTURE |
+| W-007 | Zarządzanie operatorami wejścia | P1 | Osoba 2 | IN_PROGRESS — UI gotowe na mockach; czeka na API |
+| W-008 | Formularz rezerwacji cyklicznej firmy | P1 | Osoba 2 | IN_PROGRESS — UI gotowe na mockach; czeka na API |
+| W-009 | Dedykowany ekran operatora QR/NFC | P0 | Osoba 2 | USUNIĘTE z panelu web na prośbę (zaślepka, trasa `/operator` i link z MOSiR wycofane). Ekran skanera jest w aplikacji mobilnej (M-009, M-010) |
+| W-010 | Plan lekcji (ręcznie lub z CSV) nakładany na semestr/rok → blokady UNAVAILABLE po zatwierdzeniu przez dyrektora | P2 | Osoba 2 | IN_PROGRESS — UI gotowe na mockach. **Zmiana zakresu**: PRD/AGENTS wyłączają to z MVP (N-002–N-004) — wymaga akceptacji zespołu |
+| W-011 | Panel MOSiR — mapa placówek i obiektów (OpenFreeMap + MapLibre, filtry typów, dymki ze szczegółami) | P2 | Osoba 2 | IN_PROGRESS — UI gotowe na mockach (`GET /admin/schools`, `GET /admin/facilities`); dodane na prośbę użytkownika |
 
 ## 10. QA, integracja i przygotowanie demo
 
@@ -176,7 +178,7 @@ Pracujemy równolegle w czterech obszarach. Backend Core oraz Reservations & Acc
 
 | ID | Zadanie | Priorytet | Status |
 |---|---|---|---|
-| N-001 | Statystyki i raporty MOSiR | Nice-to-have | TODO |
+| N-001 | Statystyki i raporty MOSiR | Nice-to-have | IN_PROGRESS — pulpit web (MOSiR: wszystkie placówki, dyrektor: jego placówka) gotowy na mockach; wymaga endpointów `GET /admin/stats` i `GET /schools/{id}/stats` (ZAŁOŻENIE, brak w ARCHITECTURE) |
 | N-002 | Import CSV | Po MVP | TODO |
 | N-003 | Inteligentne przetwarzanie planu lekcji | Po MVP | TODO |
 | N-004 | Automatyczne generowanie dostępności z planu | Wyłączone z MVP | TODO |

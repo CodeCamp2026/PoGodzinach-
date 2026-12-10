@@ -103,7 +103,7 @@ export default function ReservationDetailsScreen() {
 
       <View style={styles.actions}>
         {canShowCode && (
-          <Button title="Pokaż kod wejścia" icon={<QrIcon />} onPress={() => router.push(`/reservations/${id}/qr`)} />
+          <Button title="Wejście / wyjście" icon={<QrIcon />} onPress={() => router.push(`/reservations/${id}/qr`)} />
         )}
         {canCancel && !confirming && (
           <Button title="Anuluj rezerwację" variant="danger" onPress={() => setConfirming(true)} />

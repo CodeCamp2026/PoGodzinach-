@@ -1,40 +1,25 @@
 import { Stack } from 'expo-router';
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { Pressable, Text } from 'react-native';
 
 import { useAuth } from '@/auth/AuthProvider';
-import { Header, colors, fontSize, radius, spacing } from '@/components/ui';
+import { colors, fontSize } from '@/components/ui';
 
-// Operator wejścia widzi wyłącznie ekrany kontroli wejścia (MOBILE-4: index = wybór obiektu, scan = skaner). Bez zakładek.
+// Operator wejścia widzi wyłącznie ekrany kontroli wejścia (index = wybór obiektu, scan = kod QR albo NFC). Bez zakładek.
 export default function OperatorLayout() {
+  const { logout } = useAuth();
+
   return (
-    <Stack>
-      <Stack.Screen name="index" options={{ title: 'Kontrola wejścia', header: () => <Header title="Kontrola wejścia" right={<LogoutButton />} /> }} />
-      {/* Skaner bez strzałki wstecz — powrót do wyboru obiektu przez „Zmień”. */}
-      <Stack.Screen name="scan" options={{ title: 'Kontrola wejścia', header: () => <Header title="Kontrola wejścia" right={<LogoutButton />} /> }} />
+    <Stack
+      screenOptions={{
+        headerRight: () => (
+          <Pressable accessibilityRole="button" onPress={logout} hitSlop={8}>
+            <Text style={{ color: colors.primary, fontSize: fontSize.md, fontWeight: '600' }}>Wyloguj</Text>
+          </Pressable>
+        ),
+      }}
+    >
+      <Stack.Screen name="index" options={{ title: 'Wybór obiektu' }} />
+      <Stack.Screen name="scan" options={{ title: 'Kontrola wejścia' }} />
     </Stack>
   );
 }
-
-function LogoutButton() {
-  const { logout } = useAuth();
-  return (
-    <Pressable accessibilityRole="button" onPress={logout} style={({ pressed }) => [styles.logout, pressed && styles.pressed]}>
-      <Text style={styles.logoutText}>Wyloguj</Text>
-    </Pressable>
-  );
-}
-
-const styles = StyleSheet.create({
-  logout: {
-    height: 40,
-    paddingHorizontal: 14,
-    marginRight: spacing.sm,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-    backgroundColor: colors.bg,
-    justifyContent: 'center',
-  },
-  pressed: { opacity: 0.7 },
-  logoutText: { fontSize: fontSize.chip, fontWeight: '600', color: colors.text },
-});

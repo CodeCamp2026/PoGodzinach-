@@ -109,10 +109,10 @@ start_node_app() {
   if grep -Eq '"dev"[[:space:]]*:' "$dir/package.json"; then
     script="dev"
   fi
-  if [[ ! -d "$dir/node_modules" ]]; then
-    log "Instaluję zależności $name..."
-    (cd "$dir" && npm install)
-  fi
+  # npm install uruchamiamy zawsze: gdy node_modules pochodzi z innego systemu
+  # (np. macOS/Windows), brakuje w nim binarek dla bieżącej platformy.
+  log "Synchronizuję zależności $name (npm install)..."
+  (cd "$dir" && npm install --no-audit --no-fund)
 
   log "Uruchamiam $name (npm run $script)..."
   (cd "$dir" && exec npm run "$script") &

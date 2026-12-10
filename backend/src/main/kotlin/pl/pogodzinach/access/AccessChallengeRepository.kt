@@ -135,6 +135,19 @@ class AccessChallengeRepository(private val dataSource: DataSource) {
                         ps.setObject(2, token.id)
                         if (ps.executeUpdate() != 1) throw IllegalStateException("Nie udało się zużyć tokenu dostępu")
                     }
+                    conn.prepareStatement(
+                        """
+                        INSERT INTO access_events (facility_id, reservation_id, user_id, direction, method, result, created_at)
+                        VALUES (?, ?, ?, ?, 'QR', 'GRANTED', ?)
+                        """.trimIndent()
+                    ).use { ps ->
+                        ps.setObject(1, challenge.facilityId)
+                        ps.setObject(2, token.reservationId)
+                        ps.setObject(3, requesterUserId)
+                        ps.setString(4, challenge.direction)
+                        ps.setTimestamp(5, Timestamp.from(now))
+                        ps.executeUpdate()
+                    }
                 }
 
                 val status = if (decision.granted) AccessChallenge.GRANTED else AccessChallenge.DENIED
