@@ -1,4 +1,3 @@
-import { mockRequest } from '../mocks'; // MOCK
 import { ApiError, type HttpMethod } from './errors';
 import type { ApiErrorBody } from './types';
 
@@ -16,7 +15,6 @@ export type ApiOptions = {
 
 // Bez końcowego „/”, żeby nie skleić „//api/v1”.
 const API_URL = process.env.EXPO_PUBLIC_API_URL?.replace(/\/+$/, '');
-const USE_MOCKS = process.env.EXPO_PUBLIC_USE_MOCKS === 'true'; // MOCK
 
 // Token trzymany w pamięci; trwały zapis (SecureStore) obsługuje src/auth.
 let authToken: string | null = null;
@@ -61,8 +59,6 @@ function isApiErrorBody(value: unknown): value is ApiErrorBody {
 export async function api<T>(path: string, options: ApiOptions = {}): Promise<T> {
   const method = options.method ?? 'GET';
   const query = cleanQuery(options.query);
-
-  if (USE_MOCKS) return (await mockRequest(method, path, options.body, query, authToken)) as T; // MOCK
 
   if (!API_URL) {
     throw new ApiError('CONFIG_ERROR', 'Brak EXPO_PUBLIC_API_URL w pliku .env.');
