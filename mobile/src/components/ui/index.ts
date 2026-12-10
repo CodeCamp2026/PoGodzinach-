@@ -1,6 +1,9 @@
+export { Badge } from './Badge';
 export { Button } from './Button';
+export { Chip } from './Chip';
 export { EmptyState } from './EmptyState';
 export { ErrorMessage, errorMessage } from './ErrorMessage';
+export { AccentBar, Header } from './Header';
 export { Loading } from './Loading';
 export { Screen } from './Screen';
 export { TextField } from './TextField';

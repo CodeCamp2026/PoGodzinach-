@@ -57,6 +57,7 @@ export const radius = {
 export const fontSize = {
   xs: 12,
   sm: 13,
+  chip: 14,
   body: 15,
   md: 16,
   subtitle: 17,
