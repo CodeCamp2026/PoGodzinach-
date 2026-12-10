@@ -88,6 +88,14 @@ class AccessTokenService(
             )
         }
     }
+
+    /**
+     * B-053: hook do wywołania przy anulowaniu rezerwacji.
+     * Unieważnia aktywne tokeny (idempotentne), dzięki czemu QR/NFC nie przejdzie po cancel.
+     */
+    fun invalidateForReservation(reservationId: UUID, revokedAt: Instant = Instant.now()): Int {
+        return repo.revokeActiveByReservationId(reservationId, revokedAt)
+    }
 }
 
 class AccessDeniedException(message: String) : RuntimeException(message)
