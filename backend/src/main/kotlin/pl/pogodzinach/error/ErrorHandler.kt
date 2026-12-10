@@ -1,12 +1,12 @@
 package pl.pogodzinach.error
 
-import io.ktor.application.*
 import io.ktor.http.*
-import io.ktor.request.*
-import io.ktor.response.*
-import io.ktor.server.plugins.exception.*
-import io.ktor.util.pipeline.*
+import io.ktor.server.application.*
+import io.ktor.server.plugins.statuspages.*
+import io.ktor.server.response.*
+import kotlinx.serialization.Serializable
 
+@Serializable
 data class ApiError(
     val code: String,
     val message: String
@@ -14,15 +14,18 @@ data class ApiError(
 
 fun Application.installErrorHandler() {
     install(StatusPages) {
-        exception<Exception> { cause ->
+        exception<Throwable> { call, cause ->
             val code = when (cause) {
                 is IllegalArgumentException -> "INVALID_REQUEST"
                 is IllegalStateException -> "INVALID_STATE"
                 else -> "INTERNAL_ERROR"
             }
-            call.response.status(HttpStatusCode.InternalServerError)
-            call.response.headers["Content-Type"] = "application/json; charset=utf-8"
-            call.respond(ApiError(code, cause.message ?: "Błąd serwera"))
+            val status = when (cause) {
+                is IllegalArgumentException -> HttpStatusCode.BadRequest
+                is IllegalStateException -> HttpStatusCode.Conflict
+                else -> HttpStatusCode.InternalServerError
+            }
+            call.respond(status, ApiError(code, cause.message ?: "Błąd serwera"))
         }
     }
 }

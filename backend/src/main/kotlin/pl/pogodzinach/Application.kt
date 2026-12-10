@@ -1,16 +1,17 @@
 package pl.pogodzinach
 
+import io.ktor.serialization.kotlinx.json.*
 import io.ktor.server.application.*
 import io.ktor.server.engine.*
 import io.ktor.server.netty.*
 import io.ktor.server.plugins.contentnegotiation.*
-import io.ktor.server.plugins.contentnegotiation.json
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
+import kotlinx.serialization.json.Json
 import pl.pogodzinach.auth.AuthRouter
 import pl.pogodzinach.auth.AuthService
 import pl.pogodzinach.db.DatabaseConfig
-import pl.pogodzinach.db.installDatabase
+import pl.pogodzinach.db.configureDatabase
 import pl.pogodzinach.error.installErrorHandler
 import pl.pogodzinach.users.UserRepository
 
@@ -20,7 +21,7 @@ fun main() {
 
 fun Application.module() {
     install(ContentNegotiation) {
-        json()
+        json(Json { ignoreUnknownKeys = true })
     }
     installErrorHandler()
 
@@ -29,14 +30,14 @@ fun Application.module() {
         username = System.getenv("DATABASE_USERNAME") ?: "pogodzinach",
         password = System.getenv("DATABASE_PASSWORD") ?: "pogodzinach"
     )
-    val dataSource = installDatabase(dbConfig)
+    val dataSource = configureDatabase(dbConfig)
 
     val userRepository = UserRepository(dataSource)
     val authService = AuthService(userRepository)
     val authRouter = AuthRouter(authService, userRepository)
 
     routing {
-        authRouter.authRoutes()
+        with(authRouter) { authRoutes() }
         get("/health") {
             call.respondText("OK")
         }

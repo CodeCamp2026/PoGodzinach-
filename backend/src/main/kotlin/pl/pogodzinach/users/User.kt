@@ -1,28 +1,29 @@
 package pl.pogodzinach.users
 
+import kotlinx.serialization.Serializable
+import java.time.Instant
+import java.util.UUID
+
 data class User(
-    val id: java.util.UUID? = null,
+    val id: UUID? = null,
     val email: String,
     val passwordHash: String,
     val firstName: String? = null,
     val lastName: String? = null,
     val systemRole: String = "USER",
-    val createdAt: java.time.Instant? = null,
-    val updatedAt: java.time.Instant? = null
+    val createdAt: Instant? = null,
+    val updatedAt: Instant? = null
 )
 
+@Serializable
 data class UserCredentials(
     val email: String,
     val password: String
 )
 
-data class LoginResponse(
-    val token: String,
-    val user: UserInfo
-)
-
+@Serializable
 data class UserInfo(
-    val id: java.util.UUID,
+    val id: String,
     val email: String,
     val firstName: String?,
     val lastName: String?,
