@@ -66,6 +66,33 @@ Alternatywa z Android Studio: `npx expo run:android` (telefon przez USB z debugo
 
 Po zmianie `.env` zrestartuj `npx expo start` (z opcją `-c`, żeby wyczyścić cache).
 
+## Expo Go (bez builda — najprostsze)
+
+Działa na Androidzie i iPhonie z aplikacją **Expo Go** ze sklepu (wersja dla SDK 58). Mapa (MapLibre) i NFC to moduły natywne spoza Expo Go — w Expo Go te funkcje są wyłączone (komunikat zamiast mapy/NFC), reszta aplikacji działa: logowanie, lista obiektów, rezerwacje, kod QR, skaner QR operatora.
+
+1. Laptop i telefon w tej samej sieci Wi-Fi, `mobile/.env` ustawiony.
+2. Na laptopie:
+   ```bash
+   npx expo start --go
+   ```
+3. Android: w Expo Go „Scan QR code”. iPhone: zeskanuj QR aparatem i otwórz w Expo Go.
+   Gdy telefon nie widzi laptopa: `npx expo start --go --tunnel`.
+
+## iPhone przez Xcode (plan B, darmowe konto Apple)
+
+Wymaga Maca z Xcode i kabla USB. Na iOS nie ma NFC (darmowe konto nie obsługuje entitlementu NFC), reszta działa — w tym mapa i skaner QR.
+
+1. Na Macu, w `mobile/`:
+   ```bash
+   npm install
+   cp .env.example .env   # ustaw EXPO_PUBLIC_API_URL
+   npx expo run:ios --device
+   ```
+   Wybierz podłączonego iPhone'a z listy. Na iPhonie włącz Tryb dewelopera (Ustawienia → Prywatność i ochrona → Tryb dewelopera), jeśli Xcode o to poprosi.
+2. Jeśli build zatrzyma się na podpisywaniu: otwórz `ios/*.xcworkspace` w Xcode → target aplikacji → **Signing & Capabilities** → zaznacz „Automatically manage signing” → Team: **Personal Team** (Twoje Apple ID). Gdy bundle ID `pl.pogodzinach.mobile` jest zajęty, zmień go tam na unikalny (np. z dopiskiem swojego imienia). Potem ponownie `npx expo run:ios --device`.
+3. Na iPhonie: **Ustawienia → Ogólne → VPN i urządzenia** → Twoje Apple ID → **Zaufaj**. Otwórz aplikację.
+4. Kolejne uruchomienia bez budowania: `npx expo start --dev-client` i otwarcie aplikacji na iPhonie. Aplikacja z darmowego konta działa 7 dni.
+
 ## Sprawdzanie kodu
 
 ```bash
