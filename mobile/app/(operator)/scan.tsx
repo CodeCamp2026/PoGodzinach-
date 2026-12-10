@@ -1,11 +1,12 @@
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
-import { useRef, useState } from 'react';
-import { Linking, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Linking, Platform, StyleSheet, Text, View } from 'react-native';
 
 import { verifyAccess } from '@/api/access';
 import type { AccessMethod } from '@/api/types';
-import { Button, EmptyState, Loading, Screen, colors, errorMessage, fontSize, spacing } from '@/components/ui';
+import { Button, EmptyState, ErrorMessage, Loading, Screen, colors, errorMessage, fontSize, spacing } from '@/components/ui';
+import { cancelReadCredential, readCredential } from '@/features/nfc/readCredential';
 import { VerifyResult, type VerifyOutcome } from '@/features/operator/VerifyResult';
 
 /** Ten sam kod nie jest wysyłany ponownie przez 3 s (kamera zgłasza kod wiele razy na sekundę). */
@@ -16,8 +17,13 @@ export default function OperatorScan() {
   const [permission, requestPermission] = useCameraPermissions();
   const [verifying, setVerifying] = useState(false);
   const [outcome, setOutcome] = useState<VerifyOutcome | null>(null);
+  const [nfcReading, setNfcReading] = useState(false);
+  const [nfcError, setNfcError] = useState<string | null>(null);
   const busy = useRef(false);
   const lastCode = useRef<{ data: string; at: number } | null>(null);
+
+  // Opuszczenie ekranu przerywa ewentualne oczekiwanie na tag NFC.
+  useEffect(() => () => void cancelReadCredential(), []);
 
   if (!facilityId) {
     return (
@@ -46,6 +52,29 @@ export default function OperatorScan() {
     if (lastCode.current && lastCode.current.data === data && now - lastCode.current.at < SAME_CODE_COOLDOWN_MS) return;
     lastCode.current = { data, at: now };
     void verify(data, 'QR');
+  }
+
+  async function readNfc() {
+    busy.current = true;
+    setNfcError(null);
+    setNfcReading(true);
+    let credential: string | null = null;
+    try {
+      credential = await readCredential();
+    } catch (e) {
+      // Anulowanie przez operatora też kończy się błędem biblioteki — wtedy nie pokazujemy komunikatu.
+      if (busy.current) setNfcError(errorMessage(e));
+    } finally {
+      setNfcReading(false);
+    }
+    if (credential) await verify(credential, 'NFC');
+    else busy.current = false;
+  }
+
+  function cancelNfc() {
+    busy.current = false;
+    setNfcReading(false);
+    void cancelReadCredential();
   }
 
   function scanNext() {
@@ -86,15 +115,24 @@ export default function OperatorScan() {
         style={styles.camera}
         facing="back"
         barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
-        onBarcodeScanned={verifying ? undefined : onBarcodeScanned}
+        onBarcodeScanned={verifying || nfcReading ? undefined : onBarcodeScanned}
       />
       <View style={styles.panel}>
         {verifying ? (
           <Loading text="Weryfikacja…" />
+        ) : nfcReading ? (
+          <>
+            <Text style={styles.hint}>Przyłóż telefon mieszkańca do tyłu tego telefonu.</Text>
+            <Button title="Anuluj odczyt NFC" variant="secondary" onPress={cancelNfc} />
+          </>
         ) : (
-          <Text style={styles.hint}>Skieruj aparat na kod QR mieszkańca.</Text>
+          <>
+            <Text style={styles.hint}>Skieruj aparat na kod QR mieszkańca.</Text>
+            {nfcError && <ErrorMessage message={nfcError} />}
+            {Platform.OS === 'android' && <Button title="Odczytaj NFC" onPress={() => void readNfc()} />}
+            <Button title="Zmień obiekt" variant="secondary" onPress={() => router.back()} />
+          </>
         )}
-        <Button title="Zmień obiekt" variant="secondary" onPress={() => router.back()} />
       </View>
     </View>
   );
