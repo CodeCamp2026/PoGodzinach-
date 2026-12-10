@@ -1,6 +1,6 @@
 # Raport — MOBILE-1
-Aktualizacja: 2026-12-10 17:30
-Branch: feature/mobile | Ostatni commit: d9ba382 (+ ten commit „Update report”)
+Aktualizacja: 2026-12-10 17:50
+Branch: feature/mobile | Ostatni commit: commit „Update reports” (poprzedni kod: d9ba382)
 
 ## Zrobione (działa na prawdziwym API)
 BAZA GOTOWA: tak
@@ -26,6 +26,7 @@ BAZA GOTOWA: tak
 - `mobile/src/mocks/index.ts`, `auth.ts`, oraz puste `facilities.ts`, `reservations.ts`, `access.ts`
 - `mobile/app/index.tsx` (operator → `/(operator)`), `mobile/app/(operator)/_layout.tsx` (ekrany `index` i `scan`), `mobile/app/(user)/reservations/_layout.tsx` (nowy Stack zakładki), `mobile/app/(user)/facility/_layout.tsx` (komentarz)
 - `mobile/.env.example`, `mobile/README.md`
+- `.gitignore` (główny) — dodane `worktrees/`
 - usunięte stare raporty (`mobile-1-setup-auth.md` i niezacommitowane `mobile-2/3/4-*`)
 
 ## Testy (komendy + wynik)
@@ -45,14 +46,16 @@ BAZA GOTOWA: tak
 - **Backend (brak w ARCHITECTURE.md — założenia w `types.ts`):** `POST /auth/register` (body `{email,password,firstName,lastName}`), odpowiedź login/register `{token, user}`, `GET /auth/me` `{id,email,firstName,lastName,role,schoolId}`, odpowiedź access-token `{credential, validFrom, validUntil}`, pole `direction` w `/access/verify`, `facilityName` w rezerwacji, odpowiedź `/availability` jako tablica `AvailabilitySlot`, odpowiedź `/cancel` jako `Reservation`, filtr `schoolId` w `GET /facilities`.
 
 ## Pytania do człowieka
-- Dwa pierwsze commity (`6820881`, `ad14ac7`) mają stary format (prefiks `feat(mobile):` i stopkę `Co-Authored-By`), sprzeczny z nowymi zasadami. Poprawienie wymaga przepisania historii przed pierwszym pushem — czekam na decyzję.
+- Dwa pierwsze commity (`6820881`, `ad14ac7`) mają stary format (prefiks `feat(mobile):` i stopkę `Co-Authored-By`), sprzeczny z nowymi zasadami. Poprawienie wymaga przepisania historii przed pierwszym pushem (tylko treść wiadomości) — czekam na decyzję. Branch nie jest jeszcze wypchnięty.
 - Dev build: lokalnie `npx expo run:android` (Android Studio + JDK 17) czy EAS.
 
 ## Następny krok
-- Push `feature/mobile`, potem człowiek tworzy worktree dla pozostałych agentów:
+- Worktree dla pozostałych agentów (w głównym folderze `PoGodzinach-`, działa lokalnie bez pushu):
   ```
-  git worktree add ../PoGodzinach-map -b feature/mobile-map feature/mobile
-  git worktree add ../PoGodzinach-reservations -b feature/mobile-reservations feature/mobile
-  git worktree add ../PoGodzinach-operator -b feature/mobile-operator-nfc feature/mobile
+  git worktree add worktrees/map -b feature/mobile-map feature/mobile
+  git worktree add worktrees/reservations -b feature/mobile-reservations feature/mobile
+  git worktree add worktrees/operator -b feature/mobile-operator-nfc feature/mobile
   ```
+  W każdym potem: `cd worktrees/<nazwa>/mobile && npm install && cp .env.example .env` (ustawić `EXPO_PUBLIC_USE_MOCKS=true`).
+- Push `feature/mobile` — po decyzji człowieka w sprawie dwóch starych commitów.
 - Krok 5: dev build z człowiekiem.
