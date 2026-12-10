@@ -19,7 +19,7 @@ data class Reservation(
     val startsAt: Instant,
     val endsAt: Instant,
     val participantsCount: Int = 1,
-    val price: BigDecimal = BigDecimal("0.00"),
+    val price: BigDecimal = ReservationPricing.ZERO,
     val status: ReservationStatus = ReservationStatus.CONFIRMED,
     val createdBy: UUID,
     val createdAt: Instant? = null,

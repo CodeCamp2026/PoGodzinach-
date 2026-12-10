@@ -20,7 +20,7 @@ class ReservationService(private val reservationRepository: ReservationRepositor
             startsAt = startsAt,
             endsAt = endsAt,
             participantsCount = participantsCount,
-            price = java.math.BigDecimal("0.00"),
+            price = ReservationPricing.ZERO,
             status = ReservationStatus.CONFIRMED,
             createdBy = userId
         )
