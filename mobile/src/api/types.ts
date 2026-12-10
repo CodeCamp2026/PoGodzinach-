@@ -84,6 +84,18 @@ export type AvailabilitySlot = {
   note: string | null;
 };
 
+/** Przedział zajęty przez potwierdzoną rezerwację kogokolwiek — bez danych osobowych. */
+export type BusyInterval = {
+  startsAt: IsoDateTime;
+  endsAt: IsoDateTime;
+};
+
+/** Odpowiedź GET /facilities/{id}/availability (decyzja organizatora: zajęte terminy w MVP). */
+export type FacilityAvailability = {
+  slots: AvailabilitySlot[];
+  busy: BusyInterval[];
+};
+
 // ---------- Rezerwacje ----------
 
 /** COMPANY tworzy wyłącznie dyrektor w panelu web; mobilka tworzy INDIVIDUAL i GROUP. */

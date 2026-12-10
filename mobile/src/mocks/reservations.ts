@@ -1,11 +1,13 @@
 // MOCK — dostępność i rezerwacje bez backendu (MOBILE-3). Dane trzymane w pamięci do restartu aplikacji.
 // Każdy dzień: AVAILABLE 15:00–21:00; pojutrze dodatkowo UNAVAILABLE 17:00–18:30.
-// „Zajęte” przedziały to rezerwacje CONFIRMED z listy poniżej (seed + utworzone w aplikacji).
+// „Zajęte” (busy) = rezerwacje CONFIRMED użytkownika (seed + utworzone w aplikacji) + cudze z OTHERS_BUSY.
 import { ApiError } from '../api/client';
 import type {
   AccessTokenResponse,
   AvailabilitySlot,
+  BusyInterval,
   CreateReservationRequest,
+  FacilityAvailability,
   Reservation,
   Uuid,
 } from '../api/types';
@@ -107,6 +109,24 @@ function availability(facilityId: Uuid, from: Date, to: Date): AvailabilitySlot[
   return result;
 }
 
+// MOCK — rezerwacje innych osób (bez danych osobowych).
+const OTHERS_BUSY: { facilityId: Uuid; start: Date; end: Date }[] = [
+  { facilityId: ORLIK, start: at(1, 19, 30), end: at(1, 21) },
+  { facilityId: ORLIK, start: at(4, 16), end: at(4, 17) },
+  { facilityId: SALA, start: at(1, 15), end: at(1, 16, 30) },
+];
+
+// MOCK — zajęte = potwierdzone rezerwacje kogokolwiek (cudze + użytkownika), przycięte do [from, to).
+function busy(facilityId: Uuid, from: Date, to: Date): BusyInterval[] {
+  const mine = reservations
+    .filter((r) => r.facilityId === facilityId && r.status === 'CONFIRMED')
+    .map((r) => ({ start: new Date(r.startsAt), end: new Date(r.endsAt) }));
+  const others = OTHERS_BUSY.filter((b) => b.facilityId === facilityId);
+  return [...mine, ...others]
+    .filter((b) => overlaps(b.start, b.end, from, to))
+    .map((b) => ({ startsAt: toLocalIso(b.start), endsAt: toLocalIso(b.end) }));
+}
+
 // MOCK
 function findReservation(id: string): Reservation {
   const reservation = reservations.find((r) => r.id === id);
@@ -124,7 +144,11 @@ export const reservationHandlers: MockHandler[] = [
   {
     method: 'GET',
     path: '/facilities/:id/availability',
-    handle: ({ params, query }) => availability(params.id, new Date(query.from), new Date(query.to)),
+    handle: ({ params, query }): FacilityAvailability => {
+      const from = new Date(query.from);
+      const to = new Date(query.to);
+      return { slots: availability(params.id, from, to), busy: busy(params.id, from, to) };
+    },
   },
   {
     method: 'POST',
@@ -142,13 +166,7 @@ export const reservationHandlers: MockHandler[] = [
       );
       const blocked = slots.some((s) => s.status === 'UNAVAILABLE');
       if (!covered || blocked) throw new ApiError('SLOT_UNAVAILABLE', 'Wybrany termin jest niedostępny.', 409);
-      const conflict = reservations.some(
-        (r) =>
-          r.facilityId === data.facilityId &&
-          r.status === 'CONFIRMED' &&
-          overlaps(start, end, new Date(r.startsAt), new Date(r.endsAt)),
-      );
-      if (conflict) throw new ApiError('RESERVATION_CONFLICT', 'Ten termin został już zarezerwowany.', 409);
+      if (busy(data.facilityId, start, end).length > 0) throw new ApiError('RESERVATION_CONFLICT', 'Ten termin został już zarezerwowany.', 409);
       const reservation = mockReservation(data.facilityId, start, end, data.type, data.participantsCount);
       reservations.push(reservation);
       return reservation;

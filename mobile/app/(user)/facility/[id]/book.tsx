@@ -71,7 +71,7 @@ export default function BookScreen() {
         getAvailability(id, toLocalIso(day), toLocalIso(addDays(day, 1))),
         getMyReservations(),
       ]);
-      setAvailability(slots);
+      setAvailability(slots.slots);
       setMyReservations(mine.filter((r) => r.facilityId === id));
     } catch (e) {
       setLoadError(errorMessage(e));
