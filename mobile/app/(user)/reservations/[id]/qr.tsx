@@ -1,23 +1,25 @@
 import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, StyleSheet, Text } from 'react-native';
+import { AppState, StyleSheet, Text, View } from 'react-native';
 
 import { checkIn } from '@/api/access';
 import { getReservation } from '@/api/reservations';
 import type { CheckInResponse, Reservation } from '@/api/types';
 import { useAuth } from '@/auth/AuthProvider';
-import { Button, ErrorMessage, Loading, Screen, colors, errorMessage, fontSize } from '@/components/ui';
+import { Button, ErrorMessage, Loading, Screen, colors, errorMessage, fontSize, radius, spacing } from '@/components/ui';
 import { AccessResult } from '@/features/access/AccessResult';
 import { forgetCredential, getCredential } from '@/features/access/credentials';
 import { QrScanner } from '@/features/access/QrScanner';
 import { reasonText } from '@/features/access/reasons';
 import { useNfcUnavailableReason } from '@/features/access/useNfcStatus';
 import { formatRange, formatTime } from '@/features/reservations/format';
+import { QrIcon } from '@/features/reservations/QrIcon';
 
 import { nfc } from '../../../../modules/pogodzinach-nfc';
 
 /** Tyle czasu telefon udaje kartę po naciśnięciu przycisku. */
 const CARD_SECONDS = 60;
+const QR_ICON_SIZE = 72;
 
 type State =
   | { name: 'idle' }
@@ -147,17 +149,19 @@ export default function AccessScreen() {
   }
 
   return (
-    <Screen scroll>
+    <Screen scroll contentStyle={styles.content}>
       {title}
-      <Text style={styles.name}>{reservation.facilityName ?? 'Obiekt sportowy'}</Text>
-      <Text style={styles.time}>{formatRange(reservation.startsAt, reservation.endsAt)}</Text>
+      <View style={styles.heading}>
+        <Text style={styles.name}>{reservation.facilityName ?? 'Obiekt sportowy'}</Text>
+        <Text style={styles.time}>{formatRange(reservation.startsAt, reservation.endsAt)}</Text>
+      </View>
 
       {state.name === 'busy' && <Loading text="Chwila…" />}
 
       {state.name === 'card' && (
         <>
           <Text style={styles.info}>Przyłóż telefon do telefonu pracownika. Ekran musi być odblokowany.</Text>
-          <Text style={styles.name}>{state.secondsLeft} s</Text>
+          <Text style={styles.countdown}>{state.secondsLeft} s</Text>
           <Button
             title="Anuluj"
             variant="secondary"
@@ -180,15 +184,20 @@ export default function AccessScreen() {
 
       {state.name === 'idle' && (
         <>
+          <View style={styles.tile}>
+            <QrIcon size={QR_ICON_SIZE} color={colors.greenInk} />
+          </View>
           <Text style={styles.info}>
             Poproś pracownika o kod QR i zeskanuj go — przy wejściu i przy wyjściu.
           </Text>
-          <Button title="Skanuj kod pracownika" onPress={() => setState({ name: 'scanning' })} />
-          {nfcUnavailable ? (
-            <Text style={styles.muted}>{nfcUnavailable}</Text>
-          ) : (
-            <Button title="Użyj NFC" variant="secondary" onPress={startCard} />
-          )}
+          <View style={styles.actions}>
+            <Button title="Skanuj kod pracownika" icon={<QrIcon />} onPress={() => setState({ name: 'scanning' })} />
+            {nfcUnavailable ? (
+              <Text style={styles.muted}>{nfcUnavailable}</Text>
+            ) : (
+              <Button title="Użyj NFC" variant="secondary" onPress={startCard} />
+            )}
+          </View>
         </>
       )}
     </Screen>
@@ -196,8 +205,20 @@ export default function AccessScreen() {
 }
 
 const styles = StyleSheet.create({
-  name: { fontSize: fontSize.xl, fontWeight: '700', color: colors.text, textAlign: 'center' },
-  time: { fontSize: fontSize.md, color: colors.text, textAlign: 'center' },
-  info: { fontSize: fontSize.lg, fontWeight: '600', color: colors.text, textAlign: 'center' },
+  content: { flexGrow: 1, alignItems: 'stretch', paddingTop: spacing.lg + spacing.xs },
+  heading: { alignItems: 'center', gap: spacing.xs },
+  name: { fontSize: fontSize.title, fontWeight: '700', color: colors.text, textAlign: 'center' },
+  time: { fontSize: fontSize.body, color: colors.textMuted, textAlign: 'center' },
+  tile: {
+    alignSelf: 'center',
+    padding: spacing.lg,
+    borderRadius: radius.tile,
+    borderWidth: 2,
+    borderColor: colors.green,
+    backgroundColor: colors.greenSoft,
+  },
+  info: { fontSize: fontSize.md, color: colors.text, textAlign: 'center' },
+  countdown: { fontSize: fontSize.result, fontWeight: '800', color: colors.greenInk, textAlign: 'center' },
+  actions: { marginTop: 'auto', gap: spacing.sm },
   muted: { fontSize: fontSize.sm, color: colors.textMuted, textAlign: 'center' },
 });
