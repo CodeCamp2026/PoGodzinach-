@@ -12,9 +12,9 @@
 - Panel webowy dla MOSiR i szkół.
 - Dedykowany, uproszczony ekran operatora wejścia.
 - Moduł kontroli dostępu: QR challenge oraz Android HCE (iOS korzysta z QR fallbacku).
+- Minimalne logi wejść/wyjść dla audytu incydentów (bez logowania nieudanych prób w MVP).
 - Bez mikroserwisów na etapie MVP.
 - Bez integracji płatności.
-- Bez tabeli `access_logs`.
 - KISS / YAGNI / DRY.
 
 ## 2. Stack
@@ -38,7 +38,7 @@
 5. **Availability** — ręcznie ustawiane przedziały dostępności/niedostępności.
 6. **Reservations** — rezerwacje indywidualne i grupowe.
 7. **Reservation Series** — cykliczne rezerwacje firmowe.
-8. **Access** — poświadczenia rezerwacji, QR challenge i weryfikacja.
+8. **Access** — poświadczenia rezerwacji, QR challenge, weryfikacja i logi wejść/wyjść.
 9. **Admin** — operacje MOSiR; statystyki poza MVP.
 
 ## 4. Role i autoryzacja
@@ -65,6 +65,8 @@ Firma nie musi mieć konta w MVP. Dane firmy są przechowywane przy rezerwacji/s
 | Check-in po zeskanowaniu QR | Nie | Nie | Nie | Tak |
 | Weryfikacja credentialu odczytanego przez NFC | Tak | W obrębie szkoły | W obrębie szkoły | Nie |
 | Podgląd własnych rezerwacji | Tak | Tak | Nie | Tak |
+| Podgląd logów wejść/wyjść obiektu | Tak | W obrębie szkoły | Nie | Nie |
+| Podgląd własnej historii wejść/wyjść | Tak | Tak | Nie | Tak |
 | Raporty/statystyki | Tak | Opcjonalnie | Nie | Nie |
 
 \* Uprawnienia dyrektora do edycji danych obiektu powinny być ograniczone do placówki. MOSiR zachowuje uprawnienia nadrzędne.
@@ -73,7 +75,7 @@ Operator ma dostęp wyłącznie do widoku kontroli QR/NFC i wyniku weryfikacji. 
 
 ## 5. Model danych
 
-Model celowo jest mały. Nie dodajemy tabeli `access_logs`.
+Model celowo jest mały. Przechowujemy tylko minimalne logi faktycznych wejść/wyjść (`access_events`) potrzebne do analizy incydentów.
 
 ### 5.1 `users`
 - `id` UUID PK
@@ -215,6 +217,19 @@ Token/credential surowy zwracamy tylko podczas wydania i nie zapisujemy go w baz
 - `status` ENUM: `PENDING`, `GRANTED`, `DENIED` (`EXPIRED` wynika z czasu)
 
 Bez `user_id`, `reservation_id` i innych danych mieszkańca. Retencja: wiersz usuwamy najpóźniej 5 minut po `expires_at`; nie archiwizujemy go i nie raportujemy z niego.
+
+### 5.12 `access_events` (logi wejść/wyjść)
+- `id` UUID PK
+- `facility_id` FK → facilities
+- `reservation_id` FK → reservations NULL
+- `user_id` FK → users NULL (użytkownik, który wszedł/wyszedł)
+- `direction` ENUM: `ENTRY`, `EXIT`
+- `method` ENUM: `QR`, `NFC`
+- `result` ENUM: `GRANTED`, `DENIED`
+- `reason` NULL
+- `created_at` TIMESTAMPTZ NOT NULL
+
+Zapisujemy zdarzenia kontroli dostępu (minimalnie: faktyczne wejścia/wyjścia `GRANTED`) w celu analizy incydentów, np. uszkodzeń obiektu. Dane osobowe ograniczone do identyfikatora użytkownika i danych profilu pobieranych przez join (bez duplikowania PII w logu). Dostęp do logów obiektu mają tylko MOSiR i dyrektor właściwej placówki; użytkownik widzi wyłącznie własną historię.
 
 ## 6. Reguły czasu i dostępności
 
@@ -501,7 +516,42 @@ sequenceDiagram
     BACKEND-->>STAFF: PENDING / GRANTED / DENIED / EXPIRED
 ```
 
-Nie przechowujemy `access_logs`. Challenge to krótkotrwały stan operacyjny (5.11), a nie historia wejść. Jeżeli w przyszłości będzie potrzebna ewidencja wejść, należy osobno uzgodnić jej zakres i minimalny model danych.
+Challenge to krótkotrwały stan operacyjny (5.11), a nie historia wejść. Faktyczne wejścia/wyjścia są zapisywane jako minimalne `access_events` (5.12), aby MOSiR i dyrektor obiektu mogli sprawdzić, kto korzystał z obiektu w danym czasie.
+
+#### Logi wejść/wyjść
+
+| Method | Endpoint | Dostęp | Opis |
+|---|---|---|---|
+| GET | `/api/v1/facilities/{facilityId}/access-events` | MOSIR_ADMIN, SCHOOL_DIRECTOR (w obrębie szkoły) | Ostatnie wejścia/wyjścia na obiekcie (z datami i danymi użytkownika) |
+| GET | `/api/v1/access/my-history` | Zalogowany | Własna historia wejść/wyjść |
+
+Query params (opcjonalne):
+- `limit` — liczba rekordów (domyślnie 50, max 200).
+
+Przykład odpowiedzi:
+```json
+{
+  "items": [
+    {
+      "id": "UUID",
+      "facilityId": "UUID",
+      "facilityName": "Boisko Orlik",
+      "reservationId": "UUID",
+      "userId": "UUID",
+      "userFirstName": "Jan",
+      "userLastName": "Kowalski",
+      "userEmail": "jan@example.pl",
+      "direction": "ENTRY",
+      "method": "QR",
+      "result": "GRANTED",
+      "reason": null,
+      "createdAt": "2027-01-12T16:01:00Z"
+    }
+  ]
+}
+```
+
+Backend zapisuje zdarzenie po udanym przyznaniu dostępu (QR check-in i NFC verify). Endpointy logów są tylko do odczytu.
 
 ## 9. Przepływy użytkownika
 
@@ -558,13 +608,14 @@ Nie przechowujemy `access_logs`. Challenge to krótkotrwały stan operacyjny (5.
 2. Mieszkaniec skanuje kod w swojej aplikacji.
 3. Aplikacja mieszkańca wysyła challenge i własne poświadczenie do `/api/v1/access/check-in`.
 4. Backend jako jedyne miejsce w systemie weryfikuje challenge, poświadczenie, rezerwację, czas, obiekt i uprawnienia.
-5. Operator widzi jednoznaczną decyzję: zezwolenie albo odmowę. Po 60 s bez zgłoszenia pojawia się nowy kod.
+5. Przy udanym dostępie backend zapisuje zdarzenie w `access_events` (kto, kiedy, obiekt, kierunek, metoda).
+6. Operator widzi jednoznaczną decyzję: zezwolenie albo odmowę. Po 60 s bez zgłoszenia pojawia się nowy kod.
 
 ### 9.8 Wejście/wyjście przez NFC
 1. Użytkownik wybiera kartę NFC w aplikacji Android; credential pozostaje aktywny w pamięci maks. 60 s i jest dostępny dla jednego odczytu.
 2. Operator wybiera tryb NFC i przykłada telefon do telefonu mieszkańca.
 3. Aplikacja operatora wysyła odczytany credential i `facilityId` do istniejącego `/api/v1/access/verify` z `method: NFC`.
-4. Backend weryfikuje uprawnienie i zwraca decyzję; operator ją wyświetla. Brak obsługi NFC kieruje użytkownika do QR.
+4. Backend weryfikuje uprawnienie, zwraca decyzję i przy udanym dostępie zapisuje zdarzenie w `access_events`; operator ją wyświetla. Brak obsługi NFC kieruje użytkownika do QR.
 
 ## 10. Obsługa błędów
 
@@ -599,7 +650,7 @@ Nie przechowujemy `access_logs`. Challenge to krótkotrwały stan operacyjny (5.
 - Weryfikuj dostępność i kolizje w transakcji.
 - Nie przyjmuj ceny od klienta; backend ustawia 0.00.
 - Nie zapisuj sekretów w logach.
-- Brak tabeli `access_logs` jest świadomym uproszczeniem MVP, ale oznacza brak pełnego audytu prób dostępu.
+- Logi `access_events` przechowują minimalne dane potrzebne do analizy incydentów (kto, kiedy, obiekt, kierunek, metoda, wynik); nie zapisuj surowych tokenów/challenge kodów.
 
 ## 12. Decyzje i ograniczenia
 
@@ -619,6 +670,6 @@ Nie przechowujemy `access_logs`. Challenge to krótkotrwały stan operacyjny (5.
 | NFC | Android HCE; iOS używa QR, dopóki Apple nie przyzna wymaganego entitlementu |
 | Rezerwacje | Indywidualne, grupowe, cykliczne firmowe |
 | Firmy | Rezerwacje tworzy dyrektor |
-| Access logs | Brak tabeli |
+| Access events | Minimalna tabela `access_events` dla faktycznych wejść/wyjść (audyt incydentów) |
 | Statystyki MOSiR | Nice-to-have |
 | Weryfikacja dostępu | Po stronie backendu; fizyczny zamek może być symulowany w demo |

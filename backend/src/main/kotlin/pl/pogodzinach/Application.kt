@@ -15,6 +15,7 @@ import kotlinx.serialization.json.Json
 import pl.pogodzinach.access.AccessRouter
 import pl.pogodzinach.access.AccessChallengeRepository
 import pl.pogodzinach.access.AccessChallengeService
+import pl.pogodzinach.access.AccessEventRepository
 import pl.pogodzinach.access.AccessTokenRepository
 import pl.pogodzinach.access.AccessTokenService
 import pl.pogodzinach.auth.AuthRouter
@@ -103,7 +104,8 @@ fun Application.module() {
     val facilityCatalogRouter = FacilityCatalogRouter(FacilityCatalogRepository(dataSource))
 
     // B-053: tokeny dostępu unieważniane przy anulowaniu rezerwacji
-    val accessTokenService = AccessTokenService(AccessTokenRepository(dataSource))
+    val accessEventRepository = AccessEventRepository(dataSource)
+    val accessTokenService = AccessTokenService(AccessTokenRepository(dataSource), eventRepository = accessEventRepository)
 
     // B-030–B-037: rezerwacje
     val reservationService = ReservationService(ReservationRepository(dataSource)) {
@@ -119,7 +121,8 @@ fun Application.module() {
         authRouter,
         userRepository,
         facilityRepository,
-        membershipRepository
+        membershipRepository,
+        accessEventRepository
     )
 
     val challengeCleanup = Executors.newSingleThreadScheduledExecutor { runnable ->
