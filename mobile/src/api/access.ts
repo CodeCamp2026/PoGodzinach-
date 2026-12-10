@@ -1,5 +1,6 @@
 import { api } from './client';
 import type {
+  AccessEventList,
   Challenge,
   ChallengeStatusResponse,
   CheckInRequest,
@@ -23,6 +24,11 @@ export function getChallengeStatus(challengeId: Uuid): Promise<ChallengeStatusRe
 /** Mieszkaniec: zgłoszenie po zeskanowaniu kodu operatora — decyzję podejmuje backend. */
 export function checkIn(data: CheckInRequest): Promise<CheckInResponse> {
   return api<CheckInResponse>('/access/check-in', { method: 'POST', body: data });
+}
+
+/** Mieszkaniec: historia własnych wejść i wyjść, najnowsze pierwsze (backend nie filtruje po rezerwacji). */
+export function getMyAccessHistory(limit = 100): Promise<AccessEventList> {
+  return api<AccessEventList>('/access/my-history', { query: { limit } });
 }
 
 /** Operator: poświadczenie odczytane przez NFC. Kodów QR ten endpoint już nie obsługuje. */

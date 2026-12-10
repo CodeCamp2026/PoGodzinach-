@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Szczegóły obiektu</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Arial,sans-serif}
+a{color:#2E2F31}a:hover{color:#000}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; display: flex; flex-direction: column; background: #ffffff; color: #2E2F31; overflow: hidden">
+  <header style="height: 60px; flex: none; box-sizing: border-box; padding: 8px 8px 0; display: flex; align-items: center; gap: 4px; border-bottom: 1px solid #e2e2e2">
+    <a href="Main.dc.html" aria-label="Wróć" style="width: 44px; height: 44px; display: grid; place-items: center"><svg viewBox="0 0 24 24" aria-hidden="true" style="width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round"><path d="M15 5l-7 7 7 7"/></svg></a>
+    <p style="margin: 0; font-size: 17px; font-weight: 600">Obiekt</p>
+  </header>
+  <div aria-hidden="true" style="height: 3px; flex: none; display: flex"><span style="flex: 1; background: #ED1C24"></span><span style="flex: 1; background: #8DC63F"></span></div>
+
+  <main style="flex: 1; overflow: hidden; display: flex; flex-direction: column; gap: 18px; padding: 16px">
+    <div aria-hidden="true" style="position: relative; height: 150px; border-radius: 16px; overflow: hidden; background: #f2f2f2; border: 1px solid #e2e2e2">
+      <svg viewBox="0 0 358 150" style="position: absolute; inset: 0; width: 100%; height: 100%">
+        <rect x="20" y="20" width="90" height="50" rx="4" fill="#e6e6e6"/><rect x="240" y="80" width="90" height="50" rx="4" fill="#e2e2e2"/>
+        <g stroke="#ffffff" stroke-width="10" fill="none"><path d="M-10 95 L370 80"/><path d="M175 -10 L190 160"/></g>
+      </svg>
+      <div style="position: absolute; left: 157px; top: 47px; width: 50px; height: 50px; border-radius: 50%; background: {{accent}}; border: 3px solid #ffffff; box-sizing: border-box; box-shadow: 0 3px 10px rgba(0,0,0,0.25); display: grid; place-items: center; color: {{on}}"><dc-import name="Ikona" typ="PITCH" size="{{ 30 }}" hint-size="30px,30px"></dc-import></div>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <h1 style="margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.02em">Boisko Orlik</h1>
+      <p style="margin: 0; font-size: 15px; color: #636466">Szkoła Podstawowa nr 10</p>
+    </div>
+
+    <div style="display: flex; gap: 8px; flex-wrap: wrap">
+      <span style="padding: 6px 12px; border-radius: 10px; background: #f4f4f4; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 6px"><dc-import name="Ikona" typ="PITCH" size="{{ 20 }}" hint-size="20px,20px"></dc-import>Boisko</span>
+      <span style="padding: 6px 12px; border-radius: 10px; background: #f4f4f4; font-size: 14px; font-weight: 600">do 20 osób</span>
+      <span style="padding: 6px 12px; border-radius: 10px; background: {{accentSoft}}; color: {{ink}}; font-size: 14px; font-weight: 700">0,00 zł</span>
+    </div>
+
+    <p style="margin: 0; font-size: 15px; line-height: 1.5">Boisko wielofunkcyjne ze sztuczną nawierzchnią i oświetleniem. Dostępne po lekcjach w godzinach ustalonych przez szkołę.</p>
+
+    <div style="display: flex; flex-direction: column; border: 1px solid #e2e2e2; border-radius: 16px">
+      <div style="display: flex; gap: 12px; align-items: center; padding: 12px 14px; border-bottom: 1px solid #e2e2e2">
+        <svg viewBox="0 0 24 24" aria-hidden="true" style="flex: none; width: 22px; height: 22px; fill: none; stroke: #636466; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/></svg>
+        <span style="font-size: 15px">Lublin, ul. Przykładowa 10</span>
+      </div>
+      <div style="display: flex; gap: 12px; align-items: center; padding: 12px 14px">
+        <svg viewBox="0 0 24 24" aria-hidden="true" style="flex: none; width: 22px; height: 22px; fill: none; stroke: #636466; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>
+        <span style="font-size: 15px">Najbliższy wolny termin: dziś 16:30</span>
+      </div>
+    </div>
+
+    <a href="Rezerwacja.dc.html" style="margin-top: auto; min-height: 52px; border-radius: 12px; background: {{accent}}; color: {{on}}; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 16px; text-decoration: none">Zarezerwuj termin</a>
+  </main>
+
+  <nav aria-label="Sekcje" style="height: 64px; flex: none; box-sizing: border-box; padding-bottom: 12px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: center; justify-items: center; border-top: 1px solid #e2e2e2; background: #ffffff">
+    <a href="Main.dc.html" aria-label="Mapa" aria-current="page" style="width: 64px; height: 44px; display: grid; place-items: center; color: {{ink}}"><svg viewBox="0 0 24 24" aria-hidden="true" style="width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/></svg></a>
+    <a href="Lista.dc.html" aria-label="Lista obiektów" style="width: 64px; height: 44px; display: grid; place-items: center; color: #8a8a8a"><svg viewBox="0 0 24 24" aria-hidden="true" style="width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg></a>
+    <a href="MojeRezerwacje.dc.html" aria-label="Moje rezerwacje" style="width: 64px; height: 44px; display: grid; place-items: center; color: #8a8a8a"><svg viewBox="0 0 24 24" aria-hidden="true" style="width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const accent = '#8DC63F'; const ink = '#4A7A1A'; const on = '#2E2F31';
+    return { accent, accentSoft: '#EEF6E2', ink, on };
+  }
+}
+</script>
+</body>
+</html>

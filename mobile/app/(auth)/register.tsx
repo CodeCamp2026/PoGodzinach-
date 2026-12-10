@@ -1,9 +1,10 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
+import { StyleSheet, Text } from 'react-native';
 
 import { useAuth } from '@/auth/AuthProvider';
 import { MIN_PASSWORD_LENGTH, isValidEmail } from '@/auth/validation';
-import { Button, ErrorMessage, Screen, TextField, errorMessage } from '@/components/ui';
+import { Button, ErrorMessage, Screen, TextField, colors, errorMessage, fontSize, spacing } from '@/components/ui';
 
 type Fields = 'firstName' | 'lastName' | 'email' | 'password' | 'passwordRepeat';
 
@@ -52,7 +53,8 @@ export default function RegisterScreen() {
   }
 
   return (
-    <Screen scroll>
+    <Screen scroll contentStyle={styles.content}>
+      <Text style={styles.intro}>Konto mieszkańca pozwala rezerwować szkolne obiekty po lekcjach. Rezerwacja kosztuje 0,00 zł.</Text>
       <TextField label="Imię" value={values.firstName} onChangeText={set('firstName')} error={fieldErrors.firstName} autoComplete="given-name" />
       <TextField label="Nazwisko" value={values.lastName} onChangeText={set('lastName')} error={fieldErrors.lastName} autoComplete="family-name" />
       <TextField
@@ -81,7 +83,13 @@ export default function RegisterScreen() {
         autoComplete="new-password"
       />
       {error && <ErrorMessage message={error} />}
-      <Button title="Załóż konto" onPress={handleSubmit} loading={submitting} />
+      <Button title="Załóż konto" onPress={handleSubmit} loading={submitting} style={styles.submit} />
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  content: { paddingHorizontal: spacing.lg, paddingTop: spacing.lg, gap: 14 },
+  intro: { fontSize: fontSize.body, lineHeight: 22, color: colors.textMuted },
+  submit: { marginTop: spacing.sm },
+});

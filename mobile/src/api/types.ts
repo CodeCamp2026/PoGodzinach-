@@ -22,8 +22,8 @@ export type User = {
   firstName: string | null;
   lastName: string | null;
   role: Role;
-  /** Placówka operatora/dyrektora; null dla USER i MOSIR_ADMIN. */
-  schoolId: Uuid | null;
+  /** Placówka operatora/dyrektora; backend pomija pole dla USER i MOSIR_ADMIN. */
+  schoolId?: Uuid | null;
 };
 
 export type LoginRequest = {
@@ -31,7 +31,7 @@ export type LoginRequest = {
   password: string;
 };
 
-/** ZAŁOŻENIE: POST /auth/register nie jest jeszcze w ARCHITECTURE.md. */
+/** POST /auth/register — backend: firstName/lastName opcjonalne, hasło min. 8 znaków. */
 export type RegisterRequest = {
   email: string;
   password: string;
@@ -39,7 +39,7 @@ export type RegisterRequest = {
   lastName: string;
 };
 
-/** ZAŁOŻENIE: odpowiedź login/register = token JWT + dane użytkownika. */
+/** Odpowiedź login/register: token sesji (nieprzezroczysty) + dane użytkownika. */
 export type AuthResponse = {
   token: string;
   user: User;
@@ -58,9 +58,12 @@ export type Facility = {
   description: string | null;
   /** Domyślnie adres szkoły. */
   address: string | null;
-  latitude: number;
-  longitude: number;
+  /** Backend: Double? — obiekt bez współrzędnych nie trafia na mapę. */
+  latitude: number | null;
+  longitude: number | null;
   capacity: number | null;
+  /** Publiczna lista zwraca tylko aktywne obiekty. */
+  isActive?: boolean;
 };
 
 export type FacilityFilters = {
@@ -76,7 +79,6 @@ export type AvailabilityStatus = 'AVAILABLE' | 'UNAVAILABLE';
 /** Brak slotu w danym czasie = obiekt zamknięty. */
 export type AvailabilitySlot = {
   id: Uuid;
-  facilityId: Uuid;
   startsAt: IsoDateTime;
   endsAt: IsoDateTime;
   status: AvailabilityStatus;
@@ -105,8 +107,9 @@ export type ReservationStatus = 'CONFIRMED' | 'CANCELLED' | 'EXPIRED';
 export type Reservation = {
   id: Uuid;
   facilityId: Uuid;
-  /** ZAŁOŻENIE: nazwa obiektu dołączana do odpowiedzi, aby lista nie wymagała osobnych zapytań. */
-  facilityName?: string;
+  /** Nazwa obiektu dołączana przez backend (może być null). */
+  facilityName?: string | null;
+  userId?: Uuid | null;
   type: ReservationType;
   startsAt: IsoDateTime;
   endsAt: IsoDateTime;
@@ -114,7 +117,7 @@ export type Reservation = {
   /** Zawsze 0.00 — backend może zwrócić liczbę albo string NUMERIC. */
   price: number | string;
   status: ReservationStatus;
-  createdAt: IsoDateTime;
+  createdAt: IsoDateTime | null;
 };
 
 /** Cenę i status ustawia backend — nie wysyłamy ich. */
@@ -155,7 +158,7 @@ export type ChallengeStatus = 'PENDING' | 'GRANTED' | 'DENIED' | 'EXPIRED';
 export type ChallengeStatusResponse = {
   challengeId: Uuid;
   status: ChallengeStatus;
-  reason?: string;
+  reason?: string | null;
 };
 
 /** POST /access/check-in — `challengeCode` bez prefiksu `pgd-access:v1:`. */
@@ -171,6 +174,23 @@ export type CheckInResponse = {
   facilityName?: string;
   validUntil?: IsoDateTime;
   reason?: string;
+};
+
+/** Wpis z GET /access/my-history — próba wejścia/wyjścia zalogowanego użytkownika. */
+export type AccessEvent = {
+  id: Uuid;
+  facilityId: Uuid;
+  facilityName: string;
+  reservationId?: Uuid | null;
+  direction: AccessDirection;
+  method: string;
+  result: 'GRANTED' | 'DENIED';
+  reason?: string | null;
+  createdAt: IsoDateTime;
+};
+
+export type AccessEventList = {
+  items: AccessEvent[];
 };
 
 /** /access/verify jest w aplikacji używany tylko dla NFC. */

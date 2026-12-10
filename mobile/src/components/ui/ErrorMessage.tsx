@@ -12,7 +12,10 @@ type Props = {
 export function ErrorMessage({ message, onRetry }: Props) {
   return (
     <View style={styles.box} accessibilityRole="alert">
-      <Text style={styles.text}>{message}</Text>
+      <View style={styles.row}>
+        <View style={styles.accent} />
+        <Text style={styles.text}>{message}</Text>
+      </View>
       {onRetry && <Button title="Spróbuj ponownie" variant="secondary" onPress={onRetry} />}
     </View>
   );
@@ -25,10 +28,14 @@ export function errorMessage(error: unknown): string {
 
 const styles = StyleSheet.create({
   box: {
-    backgroundColor: colors.dangerBackground,
-    borderRadius: radius.md,
+    backgroundColor: colors.bg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.lg,
     padding: spacing.md,
-    gap: spacing.sm,
+    gap: spacing.md,
   },
-  text: { color: colors.danger, fontSize: fontSize.md },
+  row: { flexDirection: 'row', gap: spacing.md, alignItems: 'stretch' },
+  accent: { width: 4, borderRadius: 2, backgroundColor: colors.red },
+  text: { flex: 1, color: colors.text, fontSize: fontSize.body, lineHeight: 21 },
 });

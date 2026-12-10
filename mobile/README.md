@@ -32,8 +32,6 @@ W `.env` ustaw adres backendu widoczny z telefonu (IP laptopa w tej samej sieci 
 EXPO_PUBLIC_API_URL=http://192.168.1.23:8080
 ```
 
-`EXPO_PUBLIC_USE_MOCKS=true` (tymczasowe, do pracy bez backendu) — klient API bierze odpowiedzi z `src/mocks/` zamiast z serwera. Logowanie dowolnym hasłem; e-mail z „operator” → operator, z „dyrektor”/„admin” → komunikat o panelu web, reszta → mieszkaniec. Przy prawdziwym backendzie: `false`.
-
 ## Skrót
 
 ```bash
@@ -64,7 +62,7 @@ Alternatywa z Android Studio: `npx expo run:android` (telefon przez USB z debugo
 
 ## Uruchomienie z dev clientem (codziennie)
 
-1. Laptop i telefon w tej samej sieci Wi-Fi. W `mobile/.env` ustaw `EXPO_PUBLIC_API_URL` (IP laptopa) i ewentualnie `EXPO_PUBLIC_USE_MOCKS`.
+1. Laptop i telefon w tej samej sieci Wi-Fi. W `mobile/.env` ustaw `EXPO_PUBLIC_API_URL` (IP laptopa).
 2. Na laptopie:
    ```bash
    npx expo start --dev-client
@@ -121,7 +119,6 @@ src/api/              client.ts (fetch + JWT + ApiError), types.ts, funkcje endp
 src/auth/             kontekst sesji (token w expo-secure-store)
 src/components/ui/    Button, Screen, Loading, ErrorMessage, EmptyState, TextField, theme
 src/features/         logika i komponenty poszczególnych funkcji
-src/mocks/            tymczasowe dane (// MOCK) — usuwane przed demo
 plugins/              lokalny config plugin (http do lokalnego backendu na Androidzie)
 modules/              lokalny moduł natywny NFC (Android)
 ```
