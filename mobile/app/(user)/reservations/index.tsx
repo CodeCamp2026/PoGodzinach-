@@ -4,22 +4,97 @@ import { Pressable, RefreshControl, SectionList, StyleSheet, Text, View } from '
 
 import { getMyReservations } from '@/api/reservations';
 import type { Reservation } from '@/api/types';
-import { EmptyState, ErrorMessage, Loading, colors, errorMessage, fontSize, radius, spacing } from '@/components/ui';
-import { formatRange, STATUS_LABELS, TYPE_LABELS } from '@/features/reservations/format';
+import {
+  Badge,
+  Button,
+  EmptyState,
+  ErrorMessage,
+  Loading,
+  colors,
+  errorMessage,
+  fontSize,
+  layout,
+  radius,
+  spacing,
+} from '@/components/ui';
+import { formatRange, TYPE_LABELS } from '@/features/reservations/format';
+import { QrIcon } from '@/features/reservations/QrIcon';
 
-function splitReservations(reservations: Reservation[]) {
+type Section = { key: 'upcoming' | 'past'; title: string; data: Reservation[] };
+
+function isUpcoming(r: Reservation, now: Date): boolean {
+  return r.status === 'CONFIRMED' && new Date(r.endsAt) > now;
+}
+
+function splitReservations(reservations: Reservation[]): Section[] {
   const now = new Date();
-  const isUpcoming = (r: Reservation) => r.status === 'CONFIRMED' && new Date(r.endsAt) > now;
   const upcoming = reservations
-    .filter(isUpcoming)
+    .filter((r) => isUpcoming(r, now))
     .sort((a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime());
   const past = reservations
-    .filter((r) => !isUpcoming(r))
+    .filter((r) => !isUpcoming(r, now))
     .sort((a, b) => new Date(b.startsAt).getTime() - new Date(a.startsAt).getTime());
-  return [
-    { title: 'Nadchodzące', data: upcoming },
-    { title: 'Zakończone i anulowane', data: past },
-  ].filter((section) => section.data.length > 0);
+  const sections: Section[] = [
+    { key: 'upcoming', title: 'NADCHODZĄCE', data: upcoming },
+    { key: 'past', title: 'ZAKOŃCZONE I ANULOWANE', data: past },
+  ];
+  return sections.filter((section) => section.data.length > 0);
+}
+
+/** Status przeszłej rezerwacji: potwierdzona, która minęła = „Zakończona”. */
+function pastStatus(r: Reservation): string {
+  if (r.status === 'CANCELLED') return 'Anulowana';
+  if (r.status === 'EXPIRED') return 'Wygasła';
+  return 'Zakończona';
+}
+
+function details(r: Reservation): string {
+  return r.type === 'GROUP' ? `${TYPE_LABELS[r.type]} · ${r.participantsCount} os.` : TYPE_LABELS[r.type];
+}
+
+function UpcomingCard({ reservation, highlighted }: { reservation: Reservation; highlighted: boolean }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={() => router.push(`/reservations/${reservation.id}`)}
+      style={({ pressed }) => [styles.card, highlighted && styles.cardHighlighted, pressed && styles.pressed]}
+    >
+      <View style={styles.titleRow}>
+        <Text style={styles.name} numberOfLines={1}>
+          {reservation.facilityName ?? 'Obiekt sportowy'}
+        </Text>
+        <Badge label="Potwierdzona" />
+      </View>
+      <Text style={styles.when}>{formatRange(reservation.startsAt, reservation.endsAt)}</Text>
+      <Text style={styles.meta}>{details(reservation)}</Text>
+      {highlighted && (
+        <Button
+          title="Pokaż kod wejścia"
+          icon={<QrIcon />}
+          onPress={() => router.push(`/reservations/${reservation.id}/qr`)}
+          style={styles.codeButton}
+        />
+      )}
+    </Pressable>
+  );
+}
+
+function PastCard({ reservation }: { reservation: Reservation }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={() => router.push(`/reservations/${reservation.id}`)}
+      style={({ pressed }) => [styles.pastCard, pressed && styles.pressed]}
+    >
+      <View style={styles.titleRow}>
+        <Text style={styles.pastName} numberOfLines={1}>
+          {reservation.facilityName ?? 'Obiekt sportowy'}
+        </Text>
+        <Badge label={pastStatus(reservation)} tone="gray" />
+      </View>
+      <Text style={styles.pastWhen}>{formatRange(reservation.startsAt, reservation.endsAt)}</Text>
+    </Pressable>
+  );
 }
 
 export default function MyReservationsScreen() {
@@ -64,6 +139,7 @@ export default function MyReservationsScreen() {
       contentContainerStyle={reservations.length === 0 ? styles.emptyContainer : styles.content}
       sections={splitReservations(reservations)}
       keyExtractor={(item) => item.id}
+      stickySectionHeadersEnabled={false}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} />}
       ListHeaderComponent={error ? <ErrorMessage message={error} onRetry={load} /> : undefined}
       ListEmptyComponent={
@@ -72,56 +148,49 @@ export default function MyReservationsScreen() {
           description="Znajdź obiekt na mapie lub liście i zarezerwuj termin."
         />
       }
-      renderSectionHeader={({ section }) => <Text style={styles.sectionTitle}>{section.title}</Text>}
-      renderItem={({ item }) => (
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => router.push(`/reservations/${item.id}`)}
-          style={({ pressed }) => [styles.card, pressed && styles.pressed]}
-        >
-          <Text style={styles.name}>{item.facilityName ?? 'Obiekt sportowy'}</Text>
-          <Text style={styles.text}>{formatRange(item.startsAt, item.endsAt)}</Text>
-          <View style={styles.row}>
-            <Text style={styles.meta}>
-              {TYPE_LABELS[item.type]}
-              {item.type === 'GROUP' ? ` · ${item.participantsCount} os.` : ''}
-            </Text>
-            <Text style={[styles.status, item.status === 'CONFIRMED' ? styles.confirmed : styles.inactive]}>
-              {STATUS_LABELS[item.status]}
-            </Text>
-          </View>
-        </Pressable>
+      renderSectionHeader={({ section }) => (
+        <Text style={[styles.sectionTitle, section.key === 'past' && styles.sectionSpaced]}>{section.title}</Text>
       )}
+      renderItem={({ item, index, section }) =>
+        section.key === 'upcoming' ? (
+          <UpcomingCard reservation={item} highlighted={index === 0} />
+        ) : (
+          <PastCard reservation={item} />
+        )
+      }
     />
   );
 }
 
 const styles = StyleSheet.create({
-  list: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.md, gap: spacing.sm },
+  list: { flex: 1, backgroundColor: colors.bg },
+  content: { padding: spacing.md, gap: spacing.sm + spacing.xs },
   emptyContainer: { flexGrow: 1, padding: spacing.md },
-  padded: { flex: 1, padding: spacing.md, backgroundColor: colors.background },
-  sectionTitle: {
-    fontSize: fontSize.md,
-    fontWeight: '700',
-    color: colors.textMuted,
-    marginTop: spacing.sm,
-    backgroundColor: colors.background,
-  },
+  padded: { flex: 1, padding: spacing.md, backgroundColor: colors.bg },
+  sectionTitle: { fontSize: fontSize.sm, fontWeight: '700', color: colors.textMuted, letterSpacing: 0.5 },
+  sectionSpaced: { marginTop: spacing.sm },
   card: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
+    backgroundColor: colors.bg,
+    borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: colors.border,
     padding: spacing.md,
-    gap: spacing.xs,
+    gap: spacing.xs + spacing.xs / 2,
+  },
+  cardHighlighted: { borderColor: colors.green, gap: spacing.sm + spacing.xs / 2 },
+  pastCard: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    paddingVertical: spacing.sm + spacing.xs + spacing.xs / 2,
+    paddingHorizontal: spacing.md,
+    gap: spacing.xs + spacing.xs / 2,
   },
   pressed: { opacity: 0.7 },
-  name: { fontSize: fontSize.md, fontWeight: '700', color: colors.text },
-  text: { fontSize: fontSize.md, color: colors.text },
-  row: { flexDirection: 'row', justifyContent: 'space-between' },
+  titleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm },
+  name: { flexShrink: 1, fontSize: fontSize.subtitle, fontWeight: '700', color: colors.text },
+  when: { fontSize: fontSize.body, color: colors.text },
   meta: { fontSize: fontSize.sm, color: colors.textMuted },
-  status: { fontSize: fontSize.sm, fontWeight: '600' },
-  confirmed: { color: colors.success },
-  inactive: { color: colors.textMuted },
+  codeButton: { minHeight: layout.touchSize },
+  pastName: { flexShrink: 1, fontSize: fontSize.md, fontWeight: '600', color: colors.text },
+  pastWhen: { fontSize: fontSize.chip, color: colors.textMuted },
 });
