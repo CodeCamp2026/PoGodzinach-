@@ -127,17 +127,18 @@ export type CreateReservationRequest = {
   participantsCount: number;
 };
 
-// ---------- Dostęp QR / NFC ----------
+// ---------- Dostęp (kod QR) ----------
 
 /** ZAŁOŻENIE: kształt odpowiedzi POST /reservations/{id}/access-token nie jest opisany w ARCHITECTURE.md. */
 export type AccessTokenResponse = {
-  /** Losowy, nieprzezroczysty credential — ten sam dla QR i NFC. */
+  /** Losowy, nieprzezroczysty credential zapisany w kodzie QR. */
   credential: string;
   validFrom: IsoDateTime;
   validUntil: IsoDateTime;
 };
 
-export type AccessMethod = 'QR' | 'NFC';
+/** Aplikacja przekazuje credential wyłącznie kodem QR. */
+export type AccessMethod = 'QR';
 
 export type VerifyRequest = {
   credential: string;

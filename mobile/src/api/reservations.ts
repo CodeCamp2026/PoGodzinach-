@@ -17,7 +17,7 @@ export function cancelReservation(id: Uuid): Promise<Reservation> {
   return api<Reservation>(`/reservations/${encodeURIComponent(id)}/cancel`, { method: 'POST' });
 }
 
-/** Wydaje NOWY credential (QR/NFC); poprzedni przestaje działać. */
+/** Wydaje NOWY credential (kod QR); poprzedni przestaje działać. */
 export function issueAccessToken(reservationId: Uuid): Promise<AccessTokenResponse> {
   return api<AccessTokenResponse>(`/reservations/${encodeURIComponent(reservationId)}/access-token`, {
     method: 'POST',

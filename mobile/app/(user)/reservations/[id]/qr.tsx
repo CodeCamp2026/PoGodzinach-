@@ -1,6 +1,6 @@
-import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Platform, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
 
 import { getReservation, issueAccessToken } from '@/api/reservations';
@@ -59,9 +59,6 @@ export default function AccessQrScreen() {
         </>
       )}
       <Button title="Odśwież kod" variant="secondary" onPress={load} disabled={loading} />
-      {Platform.OS === 'android' && (
-        <Button title="Wejście przez NFC" variant="secondary" onPress={() => router.push(`/reservations/${id}/nfc`)} />
-      )}
     </Screen>
   );
 }
