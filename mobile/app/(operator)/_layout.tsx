@@ -1,4 +1,4 @@
-import { Stack, router } from 'expo-router';
+import { Stack } from 'expo-router';
 import { Pressable, StyleSheet, Text } from 'react-native';
 
 import { useAuth } from '@/auth/AuthProvider';
@@ -9,13 +9,8 @@ export default function OperatorLayout() {
   return (
     <Stack>
       <Stack.Screen name="index" options={{ title: 'Kontrola wejścia', header: () => <Header title="Kontrola wejścia" right={<LogoutButton />} /> }} />
-      <Stack.Screen
-        name="scan"
-        options={{
-          title: 'Skanowanie',
-          header: ({ options }) => <Header title={options.title ?? 'Skanowanie'} onBack={() => router.back()} right={<LogoutButton />} />,
-        }}
-      />
+      {/* Skaner bez strzałki wstecz — powrót do wyboru obiektu przez „Zmień”. */}
+      <Stack.Screen name="scan" options={{ title: 'Kontrola wejścia', header: () => <Header title="Kontrola wejścia" right={<LogoutButton />} /> }} />
     </Stack>
   );
 }
