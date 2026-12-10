@@ -1,7 +1,7 @@
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { Facility } from '@/api/types';
-import { colors, fontSize, radius, spacing } from '@/components/ui';
+import { colors, FacilityIcon, fontSize, radius, spacing } from '@/components/ui';
 
 import { FACILITY_TYPE_LABELS } from './typeLabels';
 
@@ -10,31 +10,47 @@ type Props = {
   onPress: () => void;
 };
 
+/** „Typ · adres” — nazwy szkoły nie ma w kontrakcie API. */
+export function facilityPlace(facility: Facility): string {
+  const type = FACILITY_TYPE_LABELS[facility.type];
+  return facility.address ? `${type} · ${facility.address}` : type;
+}
+
+/** Karta na liście: kafelek ikony, nazwa, „typ · adres”. */
 export function FacilityCard({ facility, onPress }: Props) {
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={`${facility.name}, ${facilityPlace(facility)}`}
       onPress={onPress}
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}
     >
-      <Text style={styles.name}>{facility.name}</Text>
-      <Text style={styles.type}>{FACILITY_TYPE_LABELS[facility.type]}</Text>
-      {facility.address && <Text style={styles.address}>{facility.address}</Text>}
+      <FacilityIcon type={facility.type} tile />
+      <View style={styles.text}>
+        <Text style={styles.name} numberOfLines={1}>
+          {facility.name}
+        </Text>
+        <Text style={styles.place} numberOfLines={1}>
+          {facilityPlace(facility)}
+        </Text>
+      </View>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    padding: 14,
+    backgroundColor: colors.bg,
     borderWidth: 1,
     borderColor: colors.border,
-    padding: spacing.md,
-    gap: spacing.xs,
+    borderRadius: radius.lg,
   },
   pressed: { opacity: 0.7 },
+  text: { flex: 1, minWidth: 0, gap: 2 },
   name: { fontSize: fontSize.md, fontWeight: '600', color: colors.text },
-  type: { fontSize: fontSize.sm, fontWeight: '600', color: colors.primary },
-  address: { fontSize: fontSize.sm, color: colors.textMuted },
+  place: { fontSize: fontSize.sm, color: colors.textMuted },
 });

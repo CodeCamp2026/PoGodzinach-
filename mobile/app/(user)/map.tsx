@@ -2,33 +2,50 @@ import type { CameraRef } from '@maplibre/maplibre-react-native';
 import * as Location from 'expo-location';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 
 import { getFacilities } from '@/api/facilities';
-import type { Facility } from '@/api/types';
-import { colors, EmptyState, ErrorMessage, errorMessage, fontSize, Loading, radius, Screen, spacing } from '@/components/ui';
-import { FacilityCard } from '@/features/facilities/FacilityCard';
+import type { Facility, FacilityType } from '@/api/types';
+import {
+  Badge,
+  Button,
+  colors,
+  EmptyState,
+  ErrorMessage,
+  errorMessage,
+  FacilityIcon,
+  fontSize,
+  Loading,
+  radius,
+  spacing,
+} from '@/components/ui';
+import { FacilityCard, facilityPlace } from '@/features/facilities/FacilityCard';
 import {
   FacilityPin,
   LUBLIN_CENTER,
-  MAP_STYLE_URL,
+  MapAttribution,
   MapLibre,
   MapUnavailableNote,
+  useGrayMapStyle,
 } from '@/features/facilities/mapShared';
+import { TypeFilterChips } from '@/features/facilities/TypeFilterChips';
+
+function openFacility(id: string) {
+  router.push(`/facility/${id}`);
+}
 
 export default function MapScreen() {
-  const cameraRef = useRef<CameraRef>(null);
+  const [type, setType] = useState<FacilityType | null>(null);
   const [facilities, setFacilities] = useState<Facility[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [selected, setSelected] = useState<Facility | null>(null);
-  const [hasLocation, setHasLocation] = useState(false);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (filter: FacilityType | null) => {
     setLoading(true);
     setError(null);
     try {
-      setFacilities(await getFacilities());
+      setFacilities(await getFacilities({ type: filter ?? undefined }));
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -37,126 +54,225 @@ export default function MapScreen() {
   }, []);
 
   useEffect(() => {
-    load();
-  }, [load]);
+    load(type);
+  }, [load, type]);
 
-  // Lokalizacja jest opcjonalna: brak zgody lub błąd → mapa zostaje na Lublinie, bez komunikatu.
-  useEffect(() => {
-    if (!MapLibre) return;
-    (async () => {
-      try {
-        const { granted } = await Location.requestForegroundPermissionsAsync();
-        if (!granted) return;
-        setHasLocation(true);
-        const position =
-          (await Location.getLastKnownPositionAsync()) ??
-          (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }));
-        cameraRef.current?.easeTo({
-          center: [position.coords.longitude, position.coords.latitude],
-          zoom: 13,
-          duration: 800,
-        });
-      } catch {
-        // celowo pomijamy — mapa działa bez lokalizacji
-      }
-    })();
-  }, []);
+  const props: ViewProps = { type, setType, facilities, loading, error, retry: () => load(type) };
+  return MapLibre ? <FacilityMap {...props} /> : <ListFallback {...props} />;
+}
 
-  // Brak modułu natywnego (np. Expo Go) → lista obiektów zamiast mapy.
-  if (!MapLibre) {
-    return (
-      <Screen>
+type ViewProps = {
+  type: FacilityType | null;
+  setType: (type: FacilityType | null) => void;
+  facilities: Facility[];
+  loading: boolean;
+  error: string | null;
+  retry: () => void;
+};
+
+/** Expo Go (brak modułu natywnego MapLibre): chipy + lista obiektów w tym samym stylu. */
+function ListFallback({ type, setType, facilities, loading, error, retry }: ViewProps) {
+  return (
+    <View style={styles.fallback}>
+      <TypeFilterChips value={type} onChange={setType} />
+      <View style={styles.fallbackBody}>
         <MapUnavailableNote />
         {loading ? (
           <Loading text="Ładowanie obiektów…" />
         ) : error ? (
-          <ErrorMessage message={error} onRetry={load} />
+          <ErrorMessage message={error} onRetry={retry} />
         ) : (
           <FlatList
             data={facilities}
             keyExtractor={(item) => item.id}
-            renderItem={({ item }) => (
-              <FacilityCard facility={item} onPress={() => router.push(`/facility/${item.id}`)} />
-            )}
+            renderItem={({ item }) => <FacilityCard facility={item} onPress={() => openFacility(item.id)} />}
             contentContainerStyle={facilities.length === 0 ? styles.emptyList : styles.list}
-            ListEmptyComponent={<EmptyState title="Brak obiektów do wyświetlenia." />}
+            ListEmptyComponent={<EmptyState title={type ? 'Brak obiektów tego typu' : 'Brak obiektów do wyświetlenia'} />}
           />
         )}
-      </Screen>
-    );
-  }
-
-  const { Map, Camera, Marker, UserLocation } = MapLibre;
-
-  return (
-    <View style={styles.container}>
-      <Map style={styles.map} mapStyle={MAP_STYLE_URL}>
-        <Camera ref={cameraRef} initialViewState={{ center: LUBLIN_CENTER, zoom: 12 }} />
-        {hasLocation && <UserLocation />}
-        {facilities.map((facility) => (
-          <Marker
-            key={facility.id}
-            id={facility.id}
-            lngLat={[facility.longitude, facility.latitude]}
-            anchor="bottom"
-            onPress={() => setSelected(facility)}
-          >
-            <FacilityPin selected={selected?.id === facility.id} />
-          </Marker>
-        ))}
-      </Map>
-
-      {loading && (
-        <View style={styles.overlay}>
-          <Loading text="Ładowanie obiektów…" />
-        </View>
-      )}
-
-      {!loading && error && (
-        <View style={styles.bottom}>
-          <ErrorMessage message={error} onRetry={load} />
-        </View>
-      )}
-
-      {!loading && !error && facilities.length === 0 && (
-        <View style={styles.bottom}>
-          <Text style={styles.info}>Brak obiektów do wyświetlenia.</Text>
-        </View>
-      )}
-
-      {selected && (
-        <View style={styles.bottom}>
-          <Pressable accessibilityRole="button" onPress={() => setSelected(null)} style={styles.close}>
-            <Text style={styles.closeText}>Zamknij</Text>
-          </Pressable>
-          <FacilityCard facility={selected} onPress={() => router.push(`/facility/${selected.id}`)} />
-        </View>
-      )}
+      </View>
     </View>
   );
 }
 
+function FacilityMap({ type, setType, facilities, loading, error, retry }: ViewProps) {
+  const mapStyle = useGrayMapStyle();
+  const cameraRef = useRef<CameraRef>(null);
+  const [selected, setSelected] = useState<Facility | null>(null);
+  const [hasLocation, setHasLocation] = useState(false);
+
+  // Po zmianie filtra wybrany obiekt może zniknąć z mapy.
+  useEffect(() => {
+    setSelected((current) => (current && facilities.some((f) => f.id === current.id) ? current : null));
+  }, [facilities]);
+
+  // Lokalizacja jest opcjonalna: brak zgody → mapa zostaje na Lublinie.
+  // Komunikat pokazujemy tylko po naciśnięciu „moja okolica”.
+  const locate = useCallback(async (userAction: boolean) => {
+    try {
+      const { granted } = await Location.requestForegroundPermissionsAsync();
+      if (!granted) {
+        if (userAction) Alert.alert('Brak dostępu do lokalizacji', 'Włącz lokalizację dla aplikacji w ustawieniach telefonu.');
+        return;
+      }
+      setHasLocation(true);
+      const lastKnown = userAction ? null : await Location.getLastKnownPositionAsync();
+      const position = lastKnown ?? (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }));
+      cameraRef.current?.easeTo({ center: [position.coords.longitude, position.coords.latitude], zoom: 14, duration: 800 });
+    } catch {
+      if (userAction) Alert.alert('Nie udało się ustalić lokalizacji', 'Spróbuj ponownie za chwilę.');
+    }
+  }, []);
+
+  useEffect(() => {
+    locate(false);
+  }, [locate]);
+
+  if (!MapLibre) return null;
+  const { Map, Camera, Marker, UserLocation } = MapLibre;
+
+  return (
+    <View style={styles.container}>
+      {mapStyle ? (
+        <Map style={styles.map} mapStyle={mapStyle} attribution={false} logo={false} compass={false}>
+          <Camera ref={cameraRef} initialViewState={{ center: LUBLIN_CENTER, zoom: 12 }} />
+          {hasLocation && <UserLocation />}
+          {facilities.map((facility) => {
+            const isSelected = selected?.id === facility.id;
+            return (
+              <Marker
+                key={facility.id}
+                id={facility.id}
+                lngLat={[facility.longitude, facility.latitude]}
+                anchor="center"
+                onPress={() => setSelected(isSelected ? null : facility)}
+              >
+                <FacilityPin type={facility.type} selected={isSelected} />
+              </Marker>
+            );
+          })}
+        </Map>
+      ) : (
+        <View style={styles.map} />
+      )}
+
+      <View style={styles.chips}>
+        <TypeFilterChips value={type} onChange={setType} />
+      </View>
+
+      {(loading || !mapStyle) && (
+        <View style={styles.overlay} pointerEvents="none">
+          <Loading text="Ładowanie mapy…" />
+        </View>
+      )}
+
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Pokaż moją okolicę"
+        onPress={() => locate(true)}
+        style={({ pressed }) => [styles.locate, selected ? styles.locateAboveCard : styles.locateLow, pressed && styles.pressed]}
+      >
+        <Svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke={colors.textMuted} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+          <Path d="M20 4L4 11l7 2 2 7z" />
+        </Svg>
+      </Pressable>
+
+      {!loading && error && (
+        <View style={styles.bottom}>
+          <ErrorMessage message={error} onRetry={retry} />
+        </View>
+      )}
+
+      {!loading && !error && facilities.length === 0 && (
+        <View style={[styles.bottom, styles.card]}>
+          <Text style={styles.info}>{type ? 'Brak obiektów tego typu.' : 'Brak obiektów do wyświetlenia.'}</Text>
+        </View>
+      )}
+
+      {selected && <SelectedCard facility={selected} />}
+
+      <View style={styles.attribution} pointerEvents="none">
+        <MapAttribution />
+      </View>
+    </View>
+  );
+}
+
+/** Karta wybranego obiektu na dole mapy. */
+function SelectedCard({ facility }: { facility: Facility }) {
+  return (
+    <View style={[styles.bottom, styles.card]}>
+      <View style={styles.cardTop}>
+        <View style={styles.cardTitle}>
+          <FacilityIcon type={facility.type} tile />
+          <View style={styles.cardText}>
+            <Text style={styles.name} numberOfLines={1}>
+              {facility.name}
+            </Text>
+            <Text style={styles.place} numberOfLines={1}>
+              {facilityPlace(facility)}
+            </Text>
+          </View>
+        </View>
+        <Badge label="0,00 zł" />
+      </View>
+      <Button title="Zobacz obiekt" onPress={() => openFacility(facility.id)} />
+    </View>
+  );
+}
+
+const CARD_BOTTOM = 28;
+// Przycisk „moja okolica” nad kartą obiektu (karta ok. 150 px + odstęp), jak w projekcie.
+const LOCATE_ABOVE_CARD = 196;
+
+const shadow = {
+  shadowColor: colors.dark,
+  shadowOpacity: 0.08,
+  shadowRadius: 10,
+  shadowOffset: { width: 0, height: 2 },
+  elevation: 4,
+} as const;
+
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.background },
-  map: { flex: 1 },
-  overlay: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(245, 247, 250, 0.7)' },
-  bottom: { position: 'absolute', left: spacing.md, right: spacing.md, bottom: spacing.md, gap: spacing.xs },
-  info: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
+  container: { flex: 1, backgroundColor: colors.mapBg },
+  map: { flex: 1, backgroundColor: colors.mapBg },
+  chips: { position: 'absolute', top: 12, left: 0, right: 0 },
+  overlay: { ...StyleSheet.absoluteFill, top: 60, backgroundColor: colors.mapBg },
+  locate: {
+    position: 'absolute',
+    right: spacing.md,
+    width: 48,
+    height: 48,
+    borderRadius: radius.round,
+    backgroundColor: colors.bg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...shadow,
+  },
+  locateLow: { bottom: CARD_BOTTOM },
+  locateAboveCard: { bottom: LOCATE_ABOVE_CARD },
+  pressed: { opacity: 0.7 },
+  bottom: { position: 'absolute', left: spacing.md, right: spacing.md, bottom: CARD_BOTTOM },
+  card: {
+    backgroundColor: colors.bg,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
     padding: spacing.md,
-    fontSize: fontSize.md,
-    color: colors.textMuted,
-    textAlign: 'center',
+    gap: 12,
+    ...shadow,
   },
-  close: {
-    alignSelf: 'flex-end',
-    backgroundColor: colors.surface,
-    borderRadius: radius.sm,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
-  },
-  closeText: { fontSize: fontSize.sm, color: colors.primary, fontWeight: '600' },
-  list: { gap: spacing.sm, paddingBottom: spacing.md },
+  cardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 },
+  cardTitle: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  cardText: { flex: 1, minWidth: 0, gap: 3 },
+  name: { fontSize: fontSize.subtitle, fontWeight: '700', color: colors.text },
+  place: { fontSize: fontSize.chip, color: colors.textMuted },
+  info: { fontSize: fontSize.body, color: colors.textMuted, textAlign: 'center' },
+  attribution: { position: 'absolute', left: spacing.sm, bottom: 6 },
+  fallback: { flex: 1, backgroundColor: colors.bg, paddingTop: 12 },
+  fallbackBody: { flex: 1, padding: spacing.md, gap: spacing.md },
+  list: { gap: 10, paddingBottom: spacing.md },
   emptyList: { flexGrow: 1 },
 });

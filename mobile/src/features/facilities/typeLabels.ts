@@ -8,4 +8,22 @@ export const FACILITY_TYPE_LABELS: Record<FacilityType, string> = {
   OTHER: 'Inne',
 };
 
+/** Etykiety chipów filtra (liczba mnoga, jak w projekcie). */
+export const FACILITY_TYPE_FILTER_LABELS: Record<FacilityType, string> = {
+  PITCH: 'Boiska',
+  POOL: 'Baseny',
+  GYM: 'Siłownie',
+  COURT: 'Korty',
+  OTHER: 'Inne',
+};
+
 export const FACILITY_TYPES = Object.keys(FACILITY_TYPE_LABELS) as FacilityType[];
+
+/** „1 obiekt”, „2 obiekty”, „5 obiektów”. */
+export function facilitiesCount(count: number): string {
+  const lastTwo = count % 100;
+  const last = count % 10;
+  if (count === 1) return '1 obiekt';
+  if (last >= 2 && last <= 4 && (lastTwo < 12 || lastTwo > 14)) return `${count} obiekty`;
+  return `${count} obiektów`;
+}

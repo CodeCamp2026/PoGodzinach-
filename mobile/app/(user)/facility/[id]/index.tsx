@@ -5,11 +5,12 @@ import { StyleSheet, Text, View } from 'react-native';
 import { getFacility } from '@/api/facilities';
 import type { Facility } from '@/api/types';
 import { Button, colors, ErrorMessage, errorMessage, fontSize, Loading, radius, Screen, spacing } from '@/components/ui';
-import { FacilityPin, MAP_STYLE_URL, MapLibre, MapUnavailableNote } from '@/features/facilities/mapShared';
+import { FacilityPin, MapLibre, MapUnavailableNote, useGrayMapStyle } from '@/features/facilities/mapShared';
 import { FACILITY_TYPE_LABELS } from '@/features/facilities/typeLabels';
 
 export default function FacilityDetailsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const mapStyle = useGrayMapStyle();
   const [facility, setFacility] = useState<Facility | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -71,7 +72,7 @@ export default function FacilityDetailsScreen() {
         <View style={styles.mapBox}>
           <MapLibre.Map
             style={styles.map}
-            mapStyle={MAP_STYLE_URL}
+            mapStyle={mapStyle ?? ''}
             dragPan={false}
             touchZoom={false}
             doubleTapZoom={false}
@@ -80,7 +81,7 @@ export default function FacilityDetailsScreen() {
           >
             <MapLibre.Camera initialViewState={{ center: lngLat, zoom: 15 }} />
             <MapLibre.Marker lngLat={lngLat} anchor="bottom">
-              <FacilityPin />
+              <FacilityPin type={facility.type} selected />
             </MapLibre.Marker>
           </MapLibre.Map>
         </View>
