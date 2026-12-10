@@ -30,11 +30,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // Wspólne dla wylogowania ręcznego i wymuszonego przez 401: bez tokena i bez zapisanych kodów wejścia.
   const clearSession = useCallback(async () => {
     setAuthToken(null);
     setUser(null);
     setStatus('signedOut');
-    await SecureStore.deleteItemAsync(TOKEN_KEY);
+    await Promise.all([SecureStore.deleteItemAsync(TOKEN_KEY), forgetAllCredentials()]);
   }, []);
 
   const reload = useCallback(async () => {
@@ -92,13 +93,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const logout = useCallback(async () => {
-    try {
-      await authApi.logout();
-    } catch {
-      // Wylogowanie lokalne ma się udać nawet bez połączenia z serwerem.
-    }
-    await forgetAllCredentials();
+    // Token odczytany przed wyczyszczeniem — serwer unieważnia sesję w tle, apka nie czeka na sieć.
+    const pending = authApi.logout();
     await clearSession();
+    pending.catch(() => {
+      // Wylogowanie lokalne już się udało; brak połączenia z serwerem nie jest błędem dla użytkownika.
+    });
   }, [clearSession]);
 
   const value = useMemo(
