@@ -95,15 +95,31 @@ function recolorLayer(layer: StyleLayer): StyleLayer | null {
 
 let grayStyle: Promise<StyleSpecification | string> | null = null;
 
-/** Pobiera positron raz na sesję i przemalowuje go; przy błędzie — oryginalny positron. */
+/** Po tym czasie (wolna sieć) mapa startuje na oryginalnym positronie zamiast czekać bez końca. */
+const STYLE_TIMEOUT_MS = 8000;
+
+/**
+ * Pobiera positron raz na sesję i przemalowuje go.
+ * Przy błędzie lub przekroczeniu czasu — oryginalny positron, a następne wejście na mapę spróbuje ponownie.
+ */
 function loadGrayStyle(): Promise<StyleSpecification | string> {
-  grayStyle ??= fetch(POSITRON_URL)
-    .then((response) => response.json() as Promise<StyleSpecification>)
+  if (grayStyle) return grayStyle;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), STYLE_TIMEOUT_MS);
+  grayStyle = fetch(POSITRON_URL, { signal: controller.signal })
+    .then((response) => {
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      return response.json() as Promise<StyleSpecification>;
+    })
     .then((style) => {
       const layers = (style.layers as StyleLayer[]).map(recolorLayer).filter((layer) => layer !== null);
       return { ...style, layers } as StyleSpecification;
     })
-    .catch(() => POSITRON_URL);
+    .catch(() => {
+      grayStyle = null;
+      return POSITRON_URL;
+    })
+    .finally(() => clearTimeout(timeout));
   return grayStyle;
 }
 

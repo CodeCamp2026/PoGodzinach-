@@ -1,11 +1,9 @@
 import type { CameraRef, InitialViewState } from '@maplibre/maplibre-react-native';
 import * as Location from 'expo-location';
-import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
-import { getFacilities } from '@/api/facilities';
 import type { Facility, FacilityType } from '@/api/types';
 import {
   Badge,
@@ -13,7 +11,6 @@ import {
   colors,
   EmptyState,
   ErrorMessage,
-  errorMessage,
   FacilityIcon,
   fontSize,
   Loading,
@@ -30,35 +27,19 @@ import {
   facilityLngLat,
   useGrayMapStyle,
 } from '@/features/facilities/mapShared';
+import { openOnce } from '@/features/facilities/openOnce';
 import { TypeFilterChips } from '@/features/facilities/TypeFilterChips';
+import { useFacilities } from '@/features/facilities/useFacilities';
 
 function openFacility(id: string) {
-  router.push(`/facility/${id}`);
+  openOnce(`/facility/${id}`);
 }
 
 export default function MapScreen() {
   const [type, setType] = useState<FacilityType | null>(null);
-  const [facilities, setFacilities] = useState<Facility[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const { facilities, loading, error, retry } = useFacilities(type);
 
-  const load = useCallback(async (filter: FacilityType | null) => {
-    setLoading(true);
-    setError(null);
-    try {
-      setFacilities(await getFacilities({ type: filter ?? undefined }));
-    } catch (e) {
-      setError(errorMessage(e));
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    load(type);
-  }, [load, type]);
-
-  const props: ViewProps = { type, setType, facilities, loading, error, retry: () => load(type) };
+  const props: ViewProps = { type, setType, facilities, loading, error, retry };
   return MapLibre ? <FacilityMap {...props} /> : <ListFallback {...props} />;
 }
 
@@ -104,14 +85,19 @@ function FacilityMap({ type, setType, facilities, loading, error, retry }: ViewP
   // Kadr ustalany raz, po pierwszym pobraniu obiektów — wszystkie pinezki widoczne od startu.
   const [initialView, setInitialView] = useState<InitialViewState | null>(null);
 
+  // Tylko po udanym pobraniu — po błędzie i „Spróbuj ponownie” kadr nadal obejmie obiekty.
   useEffect(() => {
-    if (!loading && !initialView) setInitialView(initialMapView(facilities));
-  }, [loading, facilities, initialView]);
+    if (!loading && !error && !initialView) setInitialView(initialMapView(facilities));
+  }, [loading, error, facilities, initialView]);
 
-  // Po zmianie filtra wybrany obiekt może zniknąć z mapy.
+  // Po zmianie filtra lub odświeżeniu: aktualne dane wybranego obiektu albo zamknięcie karty, gdy zniknął.
   useEffect(() => {
-    setSelected((current) => (current && facilities.some((f) => f.id === current.id) ? current : null));
+    setSelected((current) => (current ? (facilities.find((f) => f.id === current.id) ?? null) : null));
   }, [facilities]);
+
+  const showError = !loading && !!error;
+  const showEmpty = !loading && !error && facilities.length === 0;
+  const showCard = !!selected && !showError;
 
   // Lokalizacja jest opcjonalna. Przy starcie tylko kropka użytkownika (kadr zostaje na obiektach),
   // „moja okolica” przesuwa mapę. Komunikat o braku zgody — tylko po naciśnięciu przycisku.
@@ -169,7 +155,7 @@ function FacilityMap({ type, setType, facilities, loading, error, retry }: ViewP
         <TypeFilterChips value={type} onChange={setType} />
       </View>
 
-      {(loading || !mapStyle || !initialView) && (
+      {(loading || !mapStyle || (!initialView && !error)) && (
         <View style={styles.overlay} pointerEvents="none">
           <Loading text="Ładowanie mapy…" />
         </View>
@@ -179,26 +165,26 @@ function FacilityMap({ type, setType, facilities, loading, error, retry }: ViewP
         accessibilityRole="button"
         accessibilityLabel="Pokaż moją okolicę"
         onPress={() => locate(true)}
-        style={({ pressed }) => [styles.locate, selected ? styles.locateAboveCard : styles.locateLow, pressed && styles.pressed]}
+        style={({ pressed }) => [styles.locate, showCard || showError || showEmpty ? styles.locateAboveCard : styles.locateLow, pressed && styles.pressed]}
       >
         <Svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke={colors.textMuted} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
           <Path d="M20 4L4 11l7 2 2 7z" />
         </Svg>
       </Pressable>
 
-      {!loading && error && (
+      {showError && error && (
         <View style={styles.bottom}>
           <ErrorMessage message={error} onRetry={retry} />
         </View>
       )}
 
-      {!loading && !error && facilities.length === 0 && (
+      {showEmpty && (
         <View style={[styles.bottom, styles.card]}>
           <Text style={styles.info}>{type ? 'Brak obiektów tego typu.' : 'Brak obiektów do wyświetlenia.'}</Text>
         </View>
       )}
 
-      {selected && <SelectedCard facility={selected} />}
+      {showCard && selected && <SelectedCard facility={selected} />}
 
       <View style={styles.attribution} pointerEvents="none">
         <MapAttribution />

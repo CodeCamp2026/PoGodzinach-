@@ -1,38 +1,17 @@
-import { router } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import { FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
-import { getFacilities } from '@/api/facilities';
-import type { Facility, FacilityType } from '@/api/types';
-import { colors, EmptyState, ErrorMessage, errorMessage, FacilityIcon, fontSize, Loading, spacing } from '@/components/ui';
+import type { FacilityType } from '@/api/types';
+import { colors, EmptyState, ErrorMessage, FacilityIcon, fontSize, Loading, spacing } from '@/components/ui';
 import { FacilityCard } from '@/features/facilities/FacilityCard';
+import { openOnce } from '@/features/facilities/openOnce';
 import { TypeFilterChips } from '@/features/facilities/TypeFilterChips';
 import { facilitiesCount } from '@/features/facilities/typeLabels';
+import { useFacilities } from '@/features/facilities/useFacilities';
 
 export default function ListScreen() {
   const [type, setType] = useState<FacilityType | null>(null);
-  const [facilities, setFacilities] = useState<Facility[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const load = useCallback(async (filter: FacilityType | null, isRefresh = false) => {
-    if (isRefresh) setRefreshing(true);
-    else setLoading(true);
-    setError(null);
-    try {
-      setFacilities(await getFacilities({ type: filter ?? undefined }));
-    } catch (e) {
-      setError(errorMessage(e));
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    load(type);
-  }, [load, type]);
+  const { facilities, loading, refreshing, error, retry, refresh } = useFacilities(type);
 
   return (
     <View style={styles.container}>
@@ -44,18 +23,18 @@ export default function ListScreen() {
         <Loading text="Ładowanie obiektów…" />
       ) : error ? (
         <View style={styles.padded}>
-          <ErrorMessage message={error} onRetry={() => load(type)} />
+          <ErrorMessage message={error} onRetry={retry} />
         </View>
       ) : (
         <FlatList
           data={facilities}
           keyExtractor={(item) => item.id}
-          renderItem={({ item }) => <FacilityCard facility={item} onPress={() => router.push(`/facility/${item.id}`)} />}
+          renderItem={({ item }) => <FacilityCard facility={item} onPress={() => openOnce(`/facility/${item.id}`)} />}
           ListHeaderComponent={
             facilities.length > 0 ? <Text style={styles.count}>{facilitiesCount(facilities.length)} w Lublinie</Text> : undefined
           }
           contentContainerStyle={facilities.length === 0 ? styles.emptyList : styles.list}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(type, true)} tintColor={colors.green} colors={[colors.green]} />}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.green} colors={[colors.green]} />}
           ListEmptyComponent={
             <EmptyState
               icon={<FacilityIcon type={type} size={40} />}

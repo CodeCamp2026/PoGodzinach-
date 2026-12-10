@@ -1,4 +1,4 @@
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
@@ -19,6 +19,7 @@ import {
   spacing,
 } from '@/components/ui';
 import { FacilityPin, MapLibre, MapUnavailableNote, facilityLngLat, useGrayMapStyle } from '@/features/facilities/mapShared';
+import { openOnce } from '@/features/facilities/openOnce';
 import { facilityTypeLabel } from '@/features/facilities/typeLabels';
 
 export default function FacilityDetailsScreen() {
@@ -85,7 +86,7 @@ export default function FacilityDetailsScreen() {
 
           <Button
             title="Zarezerwuj termin"
-            onPress={() => router.push(`/facility/${facility.id}/book`)}
+            onPress={() => openOnce(`/facility/${facility.id}/book`)}
             style={styles.book}
           />
         </>
