@@ -31,6 +31,20 @@ object SlotTimeValidatorChecks {
             "pusty przedział powinien zwrócić INVALID_TIME_RANGE"
         }
 
-        println("B-023 time grid checks: OK")
+        // B-024: minimalna rezerwacja 60 minut.
+        check(SlotTimeValidator.validateReservationDuration(aligned, aligned.plusSeconds(3600)) == null) {
+            "rezerwacja 60 minut powinna przejść"
+        }
+        check(SlotTimeValidator.validateReservationDuration(aligned, aligned.plusSeconds(3600 + 1800)) == null) {
+            "rezerwacja 90 minut powinna przejść"
+        }
+        check(SlotTimeValidator.validateReservationDuration(aligned, aligned.plusSeconds(1800))?.code == "MIN_DURATION_NOT_MET") {
+            "rezerwacja 30 minut powinna zwrócić MIN_DURATION_NOT_MET"
+        }
+        check(SlotTimeValidator.validateReservationDuration(aligned, aligned.plusSeconds(3599))?.code == "MIN_DURATION_NOT_MET") {
+            "rezerwacja krótsza niż 60 minut powinna zwrócić MIN_DURATION_NOT_MET"
+        }
+
+        println("B-023/B-024 time validation checks: OK")
     }
 }
