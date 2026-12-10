@@ -24,6 +24,20 @@ class SchoolMembershipRepository(private val dataSource: DataSource) {
         }
     }
 
+    fun findByUserId(userId: UUID): SchoolMembership? {
+        val conn = dataSource.connection
+        try {
+            val ps = conn.prepareStatement(
+                "SELECT id, school_id, user_id, role, created_at FROM school_memberships WHERE user_id = ? LIMIT 1"
+            )
+            ps.setObject(1, userId)
+            val rs = ps.executeQuery()
+            return if (rs.next()) mapRow(rs) else null
+        } finally {
+            conn.close()
+        }
+    }
+
     private fun mapRow(rs: ResultSet): SchoolMembership {
         return SchoolMembership(
             id = rs.getObject("id", UUID::class.java),

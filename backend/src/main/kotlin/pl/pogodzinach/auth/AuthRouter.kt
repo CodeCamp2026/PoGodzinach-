@@ -6,6 +6,7 @@ import io.ktor.server.response.*
 import io.ktor.server.routing.*
 import io.ktor.http.HttpStatusCode
 import pl.pogodzinach.error.ApiError
+import pl.pogodzinach.users.SchoolMembershipRepository
 import pl.pogodzinach.users.User
 import pl.pogodzinach.users.UserCredentials
 import pl.pogodzinach.users.UserInfo
@@ -14,15 +15,44 @@ import java.util.UUID
 
 class AuthRouter(
     private val authService: AuthService,
-    private val userRepository: UserRepository
+    private val userRepository: UserRepository,
+    private val membershipRepository: SchoolMembershipRepository
 ) {
     private val BEARER = "Bearer "
 
     fun Route.authRoutes() {
         route("/api/v1/auth") {
+            post("/register") {
+                val req = call.receive<RegisterRequest>()
+                val email = req.email.trim().lowercase()
+                if (email.isBlank() || !email.contains("@")) {
+                    call.respond(HttpStatusCode.BadRequest, ApiError("INVALID_EMAIL", "Nieprawidłowy adres email."))
+                    return@post
+                }
+                if (req.password.length < 8) {
+                    call.respond(HttpStatusCode.BadRequest, ApiError("PASSWORD_TOO_SHORT", "Hasło musi mieć co najmniej 8 znaków."))
+                    return@post
+                }
+                if (userRepository.findByEmail(email) != null) {
+                    call.respond(HttpStatusCode.Conflict, ApiError("EMAIL_TAKEN", "Użytkownik z tym adresem email już istnieje."))
+                    return@post
+                }
+                val created = userRepository.create(
+                    User(
+                        email = email,
+                        passwordHash = authService.hashPassword(req.password),
+                        firstName = req.firstName?.trim(),
+                        lastName = req.lastName?.trim(),
+                        systemRole = "USER"
+                    )
+                )
+                val token = authService.createSession(created.id!!)
+                call.respond(HttpStatusCode.Created, mapOf("token" to token, "user" to toUserInfo(created)))
+            }
+
             post("/login") {
                 val credentials = call.receive<UserCredentials>()
-                val user = userRepository.findByEmail(credentials.email)
+                val user = userRepository.findByEmail(credentials.email.trim().lowercase())
                 if (user == null || !authService.verifyPassword(credentials.password, user.passwordHash)) {
                     call.respond(HttpStatusCode.Unauthorized, ApiError("INVALID_CREDENTIALS", "Nieprawidłowy email lub hasło"))
                     return@post
@@ -30,10 +60,7 @@ class AuthRouter(
                 val token = authService.createSession(user.id!!)
                 call.respond(
                     HttpStatusCode.OK,
-                    mapOf(
-                        "token" to token,
-                        "user" to UserInfo(user.id!!.toString(), user.email, user.firstName, user.lastName, user.systemRole)
-                    )
+                    mapOf("token" to token, "user" to toUserInfo(user))
                 )
             }
 
@@ -56,9 +83,21 @@ class AuthRouter(
                     call.respond(HttpStatusCode.NotFound, ApiError("USER_NOT_FOUND", "Użytkownik nie znaleziony"))
                     return@get
                 }
-                call.respond(HttpStatusCode.OK, UserInfo(user.id!!.toString(), user.email, user.firstName, user.lastName, user.systemRole))
+                call.respond(HttpStatusCode.OK, toUserInfo(user))
             }
         }
+    }
+
+    fun toUserInfo(user: User): UserInfo {
+        val membership = user.id?.let { membershipRepository.findByUserId(it) }
+        return UserInfo(
+            id = user.id!!.toString(),
+            email = user.email,
+            firstName = user.firstName,
+            lastName = user.lastName,
+            role = user.systemRole,
+            schoolId = membership?.schoolId?.toString()
+        )
     }
 
     private fun extractToken(call: ApplicationCall): String? {
@@ -70,10 +109,6 @@ class AuthRouter(
         return extractToken(call)?.let { authService.getUserId(it) }
     }
 
-    /**
-     * Weryfikuje sesję i rolę systemową. Przy braku sesji lub roli odpowiada błędem
-     * i zwraca null, więc wywołujący powinien przerwać obsługę żądania.
-     */
     suspend fun requireSystemRole(call: ApplicationCall, vararg allowedRoles: String): User? {
         val userId = requireAuth(call)
         if (userId == null) {
@@ -92,3 +127,11 @@ class AuthRouter(
         return user
     }
 }
+
+@kotlinx.serialization.Serializable
+data class RegisterRequest(
+    val email: String,
+    val password: String,
+    val firstName: String? = null,
+    val lastName: String? = null
+)

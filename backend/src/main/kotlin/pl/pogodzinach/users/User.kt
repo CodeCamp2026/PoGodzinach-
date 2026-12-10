@@ -27,5 +27,6 @@ data class UserInfo(
     val email: String,
     val firstName: String?,
     val lastName: String?,
-    val systemRole: String
+    val role: String,
+    val schoolId: String? = null
 )

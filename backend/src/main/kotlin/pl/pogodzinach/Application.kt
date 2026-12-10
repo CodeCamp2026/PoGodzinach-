@@ -40,12 +40,12 @@ fun Application.module() {
     val dataSource = configureDatabase(dbConfig)
 
     val userRepository = UserRepository(dataSource)
+    val membershipRepository = SchoolMembershipRepository(dataSource)
     val authService = AuthService(userRepository)
-    val authRouter = AuthRouter(authService, userRepository)
+    val authRouter = AuthRouter(authService, userRepository, membershipRepository)
 
     val schoolRepository = SchoolRepository(dataSource)
     val facilityRepository = FacilityRepository(dataSource)
-    val membershipRepository = SchoolMembershipRepository(dataSource)
     val schoolService = SchoolService(schoolRepository, userRepository, membershipRepository, authService)
     val adminSchoolRouter = AdminSchoolRouter(authRouter, schoolRepository, schoolService)
     val adminFacilityRouter = AdminFacilityRouter(authRouter, schoolRepository, facilityRepository)
