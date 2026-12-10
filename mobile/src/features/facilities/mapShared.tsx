@@ -1,4 +1,4 @@
-import type { LngLat, StyleSpecification } from '@maplibre/maplibre-react-native';
+import type { InitialViewState, LngLat, StyleSpecification } from '@maplibre/maplibre-react-native';
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, TurboModuleRegistry, View } from 'react-native';
 
@@ -27,6 +27,25 @@ export const LUBLIN_CENTER: LngLat = [22.5684, 51.2465];
 /** Współrzędne obiektu, jeśli backend je ma (latitude/longitude są opcjonalne). */
 export function facilityLngLat(facility: { latitude: number | null; longitude: number | null }): LngLat | null {
   return facility.latitude == null || facility.longitude == null ? null : [facility.longitude, facility.latitude];
+}
+
+/**
+ * Początkowy widok mapy: wszystkie obiekty ze współrzędnymi w kadrze.
+ * Brak obiektów → Lublin; jeden obiekt → zbliżenie na niego.
+ */
+export function initialMapView(
+  facilities: { latitude: number | null; longitude: number | null }[],
+): InitialViewState {
+  const points = facilities.map(facilityLngLat).filter((p) => p !== null);
+  if (points.length === 0) return { center: LUBLIN_CENTER, zoom: 12 };
+  if (points.length === 1) return { center: points[0], zoom: 15 };
+  const lngs = points.map((p) => p[0]);
+  const lats = points.map((p) => p[1]);
+  return {
+    bounds: [Math.min(...lngs), Math.min(...lats), Math.max(...lngs), Math.max(...lats)],
+    // Miejsce na chipy u góry i kartę obiektu na dole.
+    padding: { top: 90, bottom: 220, left: 50, right: 50 },
+  };
 }
 
 // ---------- Szary styl mapy ----------
