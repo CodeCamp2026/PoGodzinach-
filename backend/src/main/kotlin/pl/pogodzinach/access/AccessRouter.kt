@@ -19,7 +19,7 @@ class AccessRouter(
         route("/api/v1") {
             post("/reservations/{reservationId}/access-token") {
                 val auth = requireAuthenticatedUser(call) ?: return@post
-                val reservationId = parseUuid(call.parameters["reservationId"]) ?: run {
+                val reservationId = parseUuid(call.parameters["reservationId"], "reservationId") ?: run {
                     call.respond(HttpStatusCode.BadRequest, ApiError("INVALID_ID", "Nieprawidłowe reservationId"))
                     return@post
                 }
@@ -44,6 +44,18 @@ class AccessRouter(
                 val tokens = accessService.listMyTokens(auth.userId)
                 call.respond(HttpStatusCode.OK, mapOf("items" to tokens))
             }
+
+            post("/access/verify") {
+                val auth = requireAuthenticatedUser(call) ?: return@post
+                if (auth.role !in ALLOWED_VERIFY_ROLES) {
+                    call.respond(HttpStatusCode.Forbidden, ApiError("FORBIDDEN", "Brak uprawnień do weryfikacji dostępu"))
+                    return@post
+                }
+                val request = call.receive<VerifyAccessRequest>()
+                val result = accessService.verify(request)
+                // Backend zwraca decyzję; 200 dla obu przypadków (granted/denied) - decyzja jest w body.
+                call.respond(HttpStatusCode.OK, result)
+            }
         }
     }
 
@@ -61,7 +73,7 @@ class AccessRouter(
         return AuthenticatedUser(userId = userId, role = user.systemRole)
     }
 
-    private fun parseUuid(value: String?): UUID? {
+    private fun parseUuid(value: String?, field: String): UUID? {
         if (value == null) return null
         return try {
             UUID.fromString(value)
@@ -71,4 +83,8 @@ class AccessRouter(
     }
 
     private data class AuthenticatedUser(val userId: UUID, val role: String)
+
+    companion object {
+        private val ALLOWED_VERIFY_ROLES = setOf("SCHOOL_OPERATOR", "SCHOOL_DIRECTOR", "MOSIR_ADMIN")
+    }
 }
