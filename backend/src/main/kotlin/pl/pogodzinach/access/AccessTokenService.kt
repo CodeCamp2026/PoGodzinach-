@@ -37,6 +37,7 @@ class AccessTokenService(
          * Czysta decyzja dostępu - testowalna bez bazy (B-055).
          * Sprawdza: unieważnienie, okno ważności tokenu, istnienie/pasowanie kontekstu rezerwacji,
          * status CONFIRMED, zgodność obiektu, okno czasowe rezerwacji z buforem.
+         * Kierunek (ENTRY/EXIT) jest rozstrzygany osobno po pozytywnej walidacji.
          */
         fun evaluateAccess(
             token: AccessToken,
@@ -69,6 +70,7 @@ class AccessTokenService(
     /**
      * B-051: wydaje nowy token dostępu dla rezerwacji.
      * Zwraca surowy credential tylko w odpowiedzi - w DB przechowywany jest wyłącznie hash.
+     * Każde wywołanie unieważnia stare aktywne tokeny dla tej rezerwacji/użytkownika.
      */
     fun issueToken(
         reservationId: UUID,
@@ -91,18 +93,19 @@ class AccessTokenService(
             throw IllegalStateException("Nie można wydać tokenu dla zakończonej rezerwacji.")
         }
 
+        val tokenOwnerId = ctx.userId ?: requesterUserId
+        repo.revokeActiveByReservationAndUser(reservationId, tokenOwnerId, now)
+
         val raw = generateRawToken()
         val token = AccessToken(
             reservationId = reservationId,
-            userId = ctx.userId ?: requesterUserId,
+            userId = tokenOwnerId,
             tokenHash = hashToken(raw),
             validFrom = ctx.startsAt.minus(accessBuffer),
             validUntil = ctx.endsAt.plus(accessBuffer)
         )
         val saved = repo.create(token)
         return IssueAccessTokenResponse(
-            tokenId = saved.id!!.toString(),
-            reservationId = reservationId.toString(),
             credential = raw,
             validFrom = saved.validFrom.toString(),
             validUntil = saved.validUntil.toString()
@@ -121,7 +124,10 @@ class AccessTokenService(
         }
     }
 
-    /** B-053: hook do wywołania przy anulowaniu rezerwacji. */
+    /**
+     * B-053: hook do wywołania przy anulowaniu rezerwacji.
+     * Unieważnia aktywne tokeny (idempotentne), dzięki czemu QR/NFC nie przejdzie po cancel.
+     */
     fun invalidateForReservation(reservationId: UUID, revokedAt: Instant = Instant.now()): Int {
         return repo.revokeActiveByReservationId(reservationId, revokedAt)
     }
@@ -129,48 +135,55 @@ class AccessTokenService(
     /**
      * B-052/B-054: wspólna weryfikacja QR/NFC.
      * Backend jest jedynym źródłem decyzji. `method` rozróżnia tylko kanał odczytu.
-     * `action` (ENTRY/EXIT) rozróżnia kierunek i jest zwracane w wyniku.
+     * Kierunek bez access_logs: 1. poprawne skanowanie=ENTRY, 2.=EXIT, 3.+ = TOKEN_ALREADY_USED.
      */
     fun verify(request: VerifyAccessRequest, now: Instant = Instant.now()): VerifyAccessResponse {
         val method = request.method.trim().uppercase()
         if (method != "QR" && method != "NFC") {
-            return deny("INVALID_METHOD", request.action)
+            return deny("INVALID_METHOD")
         }
-        val action = request.action.trim().uppercase().ifBlank { "ENTRY" }
 
         val facilityId = try {
             UUID.fromString(request.facilityId)
         } catch (_: Exception) {
-            return deny("INVALID_FACILITY_ID", action)
+            return deny("INVALID_FACILITY_ID")
         }
 
         if (request.credential.isBlank()) {
-            return deny("TOKEN_INVALID", action)
+            return deny("TOKEN_INVALID")
         }
 
         val token = repo.findByTokenHash(hashToken(request.credential))
-            ?: return deny("TOKEN_INVALID", action)
+            ?: return deny("TOKEN_INVALID")
 
         val ctx = repo.findReservationContext(token.reservationId)
-        return when (val decision = evaluateAccess(token, ctx, facilityId, now, accessBuffer)) {
-            is AccessDecision.Denied -> deny(decision.reason, action)
-            is AccessDecision.Granted -> VerifyAccessResponse(
+        val decision = evaluateAccess(token, ctx, facilityId, now, accessBuffer)
+        if (decision is AccessDecision.Denied) {
+            return deny(decision.reason)
+        }
+        val grantedCtx = (decision as AccessDecision.Granted).context
+
+        // Tylko poprawne skanowanie zużywa kierunek (ENTRY/EXIT).
+        return when (val consumed = repo.consumeScan(token.id!!, now)) {
+            is ScanConsumeResult.Consumed -> VerifyAccessResponse(
                 granted = true,
                 result = "ACCESS_GRANTED",
-                reservationId = decision.context.reservationId.toString(),
-                facilityName = decision.context.facilityName,
-                validUntil = token.validUntil.toString(),
-                action = action
+                direction = consumed.direction,
+                reason = null,
+                facilityName = grantedCtx.facilityName,
+                validUntil = token.validUntil.toString()
             )
+            ScanConsumeResult.AlreadyUsed -> deny("TOKEN_ALREADY_USED")
+            ScanConsumeResult.NotFound -> deny("TOKEN_INVALID")
         }
     }
 
-    private fun deny(reason: String, action: String): VerifyAccessResponse {
+    private fun deny(reason: String): VerifyAccessResponse {
         return VerifyAccessResponse(
             granted = false,
             result = "ACCESS_DENIED",
-            reason = reason,
-            action = action
+            direction = null,
+            reason = reason
         )
     }
 }

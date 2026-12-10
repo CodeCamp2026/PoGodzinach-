@@ -16,6 +16,12 @@ data class ReservationAccessContext(
     val endsAt: Instant
 )
 
+sealed class ScanConsumeResult {
+    data class Consumed(val direction: String) : ScanConsumeResult()
+    data object AlreadyUsed : ScanConsumeResult()
+    data object NotFound : ScanConsumeResult()
+}
+
 class AccessTokenRepository(private val dataSource: DataSource) {
 
     fun create(token: AccessToken): AccessToken {
@@ -24,7 +30,7 @@ class AccessTokenRepository(private val dataSource: DataSource) {
                 """
                 INSERT INTO access_tokens (reservation_id, user_id, token_hash, valid_from, valid_until)
                 VALUES (?, ?, ?, ?, ?)
-                RETURNING id, reservation_id, user_id, token_hash, valid_from, valid_until, revoked_at, created_at
+                RETURNING id, reservation_id, user_id, token_hash, valid_from, valid_until, revoked_at, entry_used_at, exit_used_at, created_at
                 """.trimIndent()
             )
             ps.setObject(1, token.reservationId)
@@ -42,7 +48,7 @@ class AccessTokenRepository(private val dataSource: DataSource) {
         dataSource.connection.use { conn ->
             val ps = conn.prepareStatement(
                 """
-                SELECT id, reservation_id, user_id, token_hash, valid_from, valid_until, revoked_at, created_at
+                SELECT id, reservation_id, user_id, token_hash, valid_from, valid_until, revoked_at, entry_used_at, exit_used_at, created_at
                 FROM access_tokens
                 WHERE token_hash = ?
                 """.trimIndent()
@@ -57,7 +63,7 @@ class AccessTokenRepository(private val dataSource: DataSource) {
         dataSource.connection.use { conn ->
             val ps = conn.prepareStatement(
                 """
-                SELECT id, reservation_id, user_id, token_hash, valid_from, valid_until, revoked_at, created_at
+                SELECT id, reservation_id, user_id, token_hash, valid_from, valid_until, revoked_at, entry_used_at, exit_used_at, created_at
                 FROM access_tokens
                 WHERE user_id = ?
                 ORDER BY created_at DESC
@@ -84,6 +90,70 @@ class AccessTokenRepository(private val dataSource: DataSource) {
             ps.setTimestamp(1, Timestamp.from(revokedAt))
             ps.setObject(2, reservationId)
             return ps.executeUpdate()
+        }
+    }
+
+    /** Unieważnia aktywne tokeny dla tej samej rezerwacji i użytkownika (przy ponownym wydaniu). */
+    fun revokeActiveByReservationAndUser(reservationId: UUID, userId: UUID, revokedAt: Instant = Instant.now()): Int {
+        dataSource.connection.use { conn ->
+            val ps = conn.prepareStatement(
+                """
+                UPDATE access_tokens
+                SET revoked_at = ?
+                WHERE reservation_id = ? AND user_id = ? AND revoked_at IS NULL
+                """.trimIndent()
+            )
+            ps.setTimestamp(1, Timestamp.from(revokedAt))
+            ps.setObject(2, reservationId)
+            ps.setObject(3, userId)
+            return ps.executeUpdate()
+        }
+    }
+
+    /**
+     * Atomowo oznacza skan jako ENTRY/EXIT. Tylko poprawne skanowanie powinno wywołać tę metodę.
+     * 1. poprawne skanowanie = ENTRY, 2. = EXIT, 3.+ = AlreadyUsed.
+     */
+    fun consumeScan(tokenId: UUID, now: Instant = Instant.now()): ScanConsumeResult {
+        dataSource.connection.use { conn ->
+            conn.autoCommit = false
+            try {
+                val select = conn.prepareStatement(
+                    "SELECT entry_used_at, exit_used_at FROM access_tokens WHERE id = ? FOR UPDATE"
+                )
+                select.setObject(1, tokenId)
+                val rs = select.executeQuery()
+                if (!rs.next()) {
+                    conn.rollback()
+                    return ScanConsumeResult.NotFound
+                }
+                val entryUsedAt = rs.getTimestamp("entry_used_at")?.toInstant()
+                val exitUsedAt = rs.getTimestamp("exit_used_at")?.toInstant()
+                val result = when {
+                    entryUsedAt == null -> {
+                        val upd = conn.prepareStatement("UPDATE access_tokens SET entry_used_at = ? WHERE id = ?")
+                        upd.setTimestamp(1, Timestamp.from(now))
+                        upd.setObject(2, tokenId)
+                        upd.executeUpdate()
+                        ScanConsumeResult.Consumed("ENTRY")
+                    }
+                    exitUsedAt == null -> {
+                        val upd = conn.prepareStatement("UPDATE access_tokens SET exit_used_at = ? WHERE id = ?")
+                        upd.setTimestamp(1, Timestamp.from(now))
+                        upd.setObject(2, tokenId)
+                        upd.executeUpdate()
+                        ScanConsumeResult.Consumed("EXIT")
+                    }
+                    else -> ScanConsumeResult.AlreadyUsed
+                }
+                conn.commit()
+                return result
+            } catch (e: Exception) {
+                conn.rollback()
+                throw e
+            } finally {
+                conn.autoCommit = true
+            }
         }
     }
 
@@ -132,6 +202,8 @@ class AccessTokenRepository(private val dataSource: DataSource) {
             validFrom = rs.getTimestamp("valid_from").toInstant(),
             validUntil = rs.getTimestamp("valid_until").toInstant(),
             revokedAt = rs.getTimestamp("revoked_at")?.toInstant(),
+            entryUsedAt = rs.getTimestamp("entry_used_at")?.toInstant(),
+            exitUsedAt = rs.getTimestamp("exit_used_at")?.toInstant(),
             createdAt = rs.getTimestamp("created_at")?.toInstant()
         )
     }
