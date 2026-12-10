@@ -31,7 +31,7 @@ export function CompanySeriesSection({ facilities }: { facilities: Facility[] })
   const [form, setForm] = useState(emptyForm);
   const [facilityId, setFacilityId] = useState(facilities[0]?.id ?? '');
   const [error, setError] = useState<string | null>(null);
-  const [conflicts, setConflicts] = useState<string[]>([]);
+  const [conflicts, setConflicts] = useState<{ startsAt: string; endsAt: string; reason: string }[]>([]);
   const [info, setInfo] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -73,13 +73,13 @@ export function CompanySeriesSection({ facilities }: { facilities: Facility[] })
         validUntil: form.validUntil,
         participantsCount: form.participantsCount.trim() ? Number(form.participantsCount) : null,
       });
-      setInfo(`Zapisano serię dla firmy ${created.company.name}. Terminy pojawiły się w rezerwacjach.`);
+      setInfo(`Zapisano serię dla firmy ${created.companyName ?? form.companyName.trim()}. Terminy pojawiły się w rezerwacjach.`);
       setForm(emptyForm());
       void load.reload();
     } catch (err) {
       setError(errorMessage(err));
       if (err instanceof ApiError && Array.isArray(err.details?.conflicts)) {
-        setConflicts(err.details.conflicts as string[]);
+        setConflicts(err.details.conflicts as { startsAt: string; endsAt: string; reason: string }[]);
       }
     } finally {
       setSaving(false);
@@ -87,7 +87,7 @@ export function CompanySeriesSection({ facilities }: { facilities: Facility[] })
   }
 
   async function handleCancel(s: CompanySeries) {
-    if (!confirm(`Anulować serię firmy ${s.company.name}? Przyszłe terminy zostaną anulowane.`)) return;
+    if (!confirm(`Anulować serię firmy ${s.companyName ?? '—'}? Przyszłe terminy zostaną anulowane.`)) return;
     setError(null);
     setInfo(null);
     try {
@@ -170,7 +170,7 @@ export function CompanySeriesSection({ facilities }: { facilities: Facility[] })
             <div className="conflicts">
               Kolidujące terminy:
               <ul>
-                {conflicts.map((d) => <li key={d}>{formatDate(d.slice(0, 10))}</li>)}
+                {conflicts.map((c) => <li key={c.startsAt}>{formatDate(c.startsAt.slice(0, 10))}</li>)}
               </ul>
               Zmień godziny lub zakres dat, albo najpierw anuluj kolidujące rezerwacje.
             </div>
@@ -208,7 +208,7 @@ export function CompanySeriesSection({ facilities }: { facilities: Facility[] })
             )}
             {seriesList.map((s) => (
               <tr key={s.id} className={s.status === 'ACTIVE' ? '' : 'row-inactive'}>
-                <td>{s.company.name}</td>
+                <td>{s.companyName ?? '—'}</td>
                 <td>{s.facilityName}</td>
                 <td>{WEEKDAY_NAMES[s.weekday]} {s.startsAtLocal}–{s.endsAtLocal}</td>
                 <td>{formatDate(s.validFrom)} – {formatDate(s.validUntil)}</td>

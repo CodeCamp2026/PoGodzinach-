@@ -49,6 +49,10 @@ data class AvailabilitySlotRequest(
 
 @Serializable
 data class AvailabilitySlotsRequest(
+    // Opcjonalny zakres: gdy podany, PUT zastępuje wszystkie przedziały obiektu w [from, to)
+    // (potrzebne, żeby wyczyścić dzień, w którym nie ma już żadnych przedziałów).
+    val from: String? = null,
+    val to: String? = null,
     val slots: List<AvailabilitySlotRequest>
 )
 

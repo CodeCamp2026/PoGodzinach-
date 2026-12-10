@@ -81,8 +81,65 @@ class ReservationRepository(private val dataSource: DataSource) {
         }
     }
 
-    fun cancel(id: UUID): Reservation? {
+    /**
+     * Lista rezerwacji obiektów placówki z opcjonalnym filtrem obiektu i zakresu czasu.
+     * Zakres jest domknięty po [from, to) — zwracamy rezerwacje przecinające ten przedział.
+     */
+    fun findBySchoolId(
+        schoolId: UUID,
+        facilityId: UUID?,
+        from: Instant?,
+        to: Instant?
+    ): List<ReservationWithPeople> {
         val conn = dataSource.connection
+        try {
+            val sql = StringBuilder(
+                "SELECT $COLUMNS, " +
+                    "NULLIF(TRIM(CONCAT(u.first_name, ' ', u.last_name)), '') AS owner_name, " +
+                    "c.name AS company_name " +
+                    "FROM reservations r " +
+                    "JOIN facilities f ON f.id = r.facility_id " +
+                    "LEFT JOIN users u ON u.id = r.user_id " +
+                    "LEFT JOIN companies c ON c.id = r.company_id " +
+                    "WHERE f.school_id = ?"
+            )
+            val params = mutableListOf<Any>()
+            params.add(schoolId)
+            if (facilityId != null) {
+                sql.append(" AND r.facility_id = ?")
+                params.add(facilityId)
+            }
+            if (from != null && to != null) {
+                sql.append(" AND r.starts_at < ? AND r.ends_at > ?")
+                params.add(to)
+                params.add(from)
+            }
+            sql.append(" ORDER BY r.starts_at")
+            val ps = conn.prepareStatement(sql.toString())
+            params.forEachIndexed { index, value ->
+                when (value) {
+                    is Instant -> ps.setObject(index + 1, OffsetDateTime.ofInstant(value, ZoneOffset.UTC))
+                    else -> ps.setObject(index + 1, value)
+                }
+            }
+            val rs = ps.executeQuery()
+            val result = mutableListOf<ReservationWithPeople>()
+            while (rs.next()) {
+                result.add(
+                    ReservationWithPeople(
+                        reservation = mapRow(rs),
+                        ownerName = rs.getString("owner_name"),
+                        companyName = rs.getString("company_name")
+                    )
+                )
+            }
+            return result
+        } finally {
+            conn.close()
+        }
+    }
+
+    fun cancel(id: UUID): Reservation? {        val conn = dataSource.connection
         try {
             val ps = conn.prepareStatement(
                 "WITH cancelled AS (" +

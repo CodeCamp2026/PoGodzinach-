@@ -6,7 +6,9 @@ import kotlinx.serialization.Serializable
 data class ReservationSeries(
     val id: String,
     val companyId: String,
+    val companyName: String? = null,
     val facilityId: String,
+    val facilityName: String? = null,
     val createdBy: String,
     val weekday: Int,
     val startsAtLocal: String,

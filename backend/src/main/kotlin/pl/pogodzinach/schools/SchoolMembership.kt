@@ -19,3 +19,14 @@ data class SchoolMembership(
         const val OPERATOR = "OPERATOR"
     }
 }
+
+/** Członkostwo placówki z danymi konta, do widoku listy pracowników. */
+data class SchoolMemberWithUser(
+    val id: UUID,
+    val schoolId: UUID,
+    val userId: UUID,
+    val email: String,
+    val firstName: String?,
+    val lastName: String?,
+    val role: String
+)

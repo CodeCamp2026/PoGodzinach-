@@ -24,6 +24,34 @@ class SchoolMemberRouter(
     fun Route.schoolMemberRoutes() {
         route("/api/v1/schools/{schoolId}/members") {
 
+            get {
+                val schoolId = parseUuid(call.parameters["schoolId"])
+                if (schoolId == null) {
+                    call.respond(HttpStatusCode.BadRequest, ApiError("INVALID_REQUEST", "Nieprawidłowy identyfikator placówki"))
+                    return@get
+                }
+                when (val auth = authorizeSchoolManagement(call, schoolId, authService, userRepository, membershipRepository)) {
+                    is SchoolAuthorizationResult.Denied -> {
+                        call.respond(auth.status, auth.error)
+                        return@get
+                    }
+                    is SchoolAuthorizationResult.Allowed -> Unit
+                }
+                call.respond(
+                    membershipRepository.findMembersWithUsers(schoolId).map { member ->
+                        SchoolMemberResponse(
+                            id = member.id.toString(),
+                            schoolId = member.schoolId.toString(),
+                            userId = member.userId.toString(),
+                            email = member.email,
+                            firstName = member.firstName,
+                            lastName = member.lastName,
+                            role = member.role
+                        )
+                    }
+                )
+            }
+
             post {
                 val schoolId = parseUuid(call.parameters["schoolId"])
                 if (schoolId == null) {
@@ -64,6 +92,8 @@ class SchoolMemberRouter(
                         schoolId = schoolId.toString(),
                         userId = targetId.toString(),
                         email = target.email,
+                        firstName = target.firstName,
+                        lastName = target.lastName,
                         role = created.role
                     )
                 )

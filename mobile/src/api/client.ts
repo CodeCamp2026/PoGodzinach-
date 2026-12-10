@@ -71,15 +71,13 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<T>
   const sentToken = authToken;
   if (sentToken) headers.Authorization = `Bearer ${sentToken}`;
 
-<<<<<<< HEAD
   // Timeout obejmuje też czytanie treści — wolny tunel potrafi zawiesić odpowiedź w połowie.
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
-=======
   const startedAt = Date.now();
   console.log(`| LOG > ${method} ${url}`);
 
->>>>>>> 6c87047 (feat: add frontend logging)
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+
   let response: Response;
   let text: string;
   try {
@@ -89,19 +87,14 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<T>
       body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
       signal: controller.signal,
     });
-<<<<<<< HEAD
-    text = response.status === 204 ? '' : await response.text();
-  } catch {
-    throw networkError();
-  } finally {
-    clearTimeout(timeout);
-=======
+    text = await response.text();
   } catch (error) {
     const ms = Date.now() - startedAt;
     console.error(`!! ${method} ${url} NETWORK_ERROR (${ms}ms)`);
     console.error(error);
-    throw new ApiError('NETWORK_ERROR', 'Brak połączenia z serwerem.');
->>>>>>> 6c87047 (feat: add frontend logging)
+    throw networkError();
+  } finally {
+    clearTimeout(timeout);
   }
 
   const ms = Date.now() - startedAt;

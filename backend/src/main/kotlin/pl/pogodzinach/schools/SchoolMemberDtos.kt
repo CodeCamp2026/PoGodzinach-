@@ -13,5 +13,7 @@ data class SchoolMemberResponse(
     val schoolId: String,
     val userId: String,
     val email: String,
+    val firstName: String? = null,
+    val lastName: String? = null,
     val role: String
 )

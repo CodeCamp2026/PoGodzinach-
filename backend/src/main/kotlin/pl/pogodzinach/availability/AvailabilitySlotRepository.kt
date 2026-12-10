@@ -70,6 +70,41 @@ class AvailabilitySlotRepository(private val dataSource: DataSource) {
         }
     }
 
+    /**
+     * Zastępuje wszystkie przedziały obiektu przecinające się z [from, to) podanymi slotami.
+     * Usunięcie i wstawienie wykonujemy w jednej transakcji.
+     */
+    fun replaceInRange(
+        facilityId: UUID,
+        from: Instant,
+        to: Instant,
+        slots: List<AvailabilitySlot>
+    ): List<AvailabilitySlot> {
+        val conn = dataSource.connection
+        try {
+            conn.autoCommit = false
+            try {
+                val ps = conn.prepareStatement(
+                    "DELETE FROM availability_slots WHERE facility_id = ? AND starts_at < ? AND ends_at > ?"
+                )
+                ps.setObject(1, facilityId)
+                ps.setTimestamp(2, Timestamp.from(to))
+                ps.setTimestamp(3, Timestamp.from(from))
+                ps.executeUpdate()
+                val created = slots.map { insertOn(conn, it) }
+                conn.commit()
+                return created
+            } catch (e: Exception) {
+                conn.rollback()
+                throw e
+            } finally {
+                conn.autoCommit = true
+            }
+        } finally {
+            conn.close()
+        }
+    }
+
     fun deleteById(id: UUID): Boolean {
         val conn = dataSource.connection
         try {

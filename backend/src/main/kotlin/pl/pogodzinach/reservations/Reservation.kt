@@ -67,3 +67,48 @@ data class ReservationResponse(
         )
     }
 }
+
+/** Rezerwacja wzbogacona o dane właściciela i firmy (lista rezerwacji placówki). */
+data class ReservationWithPeople(
+    val reservation: Reservation,
+    val ownerName: String?,
+    val companyName: String?
+)
+
+/**
+ * Rezerwacja widoczna w panelu szkoły. Pola `ownerName`/`companyName` pozwalają
+ * pokazać, kto stoi za rezerwacją, bez dodatkowych zapytań po stronie klienta.
+ */
+@Serializable
+data class SchoolReservationResponse(
+    val id: String,
+    val facilityId: String,
+    val facilityName: String?,
+    val type: String,
+    val startsAt: String,
+    val endsAt: String,
+    val participantsCount: Int,
+    val price: String,
+    val status: String,
+    val ownerName: String?,
+    val companyName: String?
+) {
+    companion object {
+        fun from(row: ReservationWithPeople): SchoolReservationResponse {
+            val reservation = row.reservation
+            return SchoolReservationResponse(
+                id = reservation.id!!.toString(),
+                facilityId = reservation.facilityId.toString(),
+                facilityName = reservation.facilityName,
+                type = reservation.type.name,
+                startsAt = reservation.startsAt.toString(),
+                endsAt = reservation.endsAt.toString(),
+                participantsCount = reservation.participantsCount,
+                price = reservation.price.setScale(2).toPlainString(),
+                status = reservation.status.name,
+                ownerName = row.ownerName,
+                companyName = row.companyName
+            )
+        }
+    }
+}

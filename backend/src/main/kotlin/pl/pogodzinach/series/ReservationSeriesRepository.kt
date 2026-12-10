@@ -50,12 +50,23 @@ class ReservationSeriesRepository(private val dataSource: DataSource) {
 
     fun list(facilityId: UUID? = null): List<ReservationSeries> {
         dataSource.connection.use { conn ->
-            val sql = if (facilityId != null) "$SELECT WHERE facility_id = ? ORDER BY created_at DESC" else "$SELECT ORDER BY created_at DESC"
+            val sql = if (facilityId != null) {
+                "$SELECT_WITH_NAMES WHERE s.facility_id = ? ORDER BY s.created_at DESC"
+            } else {
+                "$SELECT_WITH_NAMES ORDER BY s.created_at DESC"
+            }
             val ps = conn.prepareStatement(sql)
             if (facilityId != null) ps.setObject(1, facilityId)
             val rs = ps.executeQuery()
             val out = mutableListOf<ReservationSeries>()
-            while (rs.next()) out.add(mapRow(rs))
+            while (rs.next()) {
+                out.add(
+                    mapRow(rs).copy(
+                        companyName = rs.getString("company_name"),
+                        facilityName = rs.getString("facility_name")
+                    )
+                )
+            }
             return out
         }
     }
@@ -149,6 +160,15 @@ class ReservationSeriesRepository(private val dataSource: DataSource) {
         private const val SELECT = """
             SELECT id, company_id, facility_id, created_by, weekday, starts_at_local, ends_at_local, valid_from, valid_until, participants_count, status, created_at
             FROM reservation_series
+        """
+
+        private const val SELECT_WITH_NAMES = """
+            SELECT s.id, s.company_id, s.facility_id, s.created_by, s.weekday, s.starts_at_local, s.ends_at_local,
+                   s.valid_from, s.valid_until, s.participants_count, s.status, s.created_at,
+                   c.name AS company_name, f.name AS facility_name
+            FROM reservation_series s
+            LEFT JOIN companies c ON c.id = s.company_id
+            LEFT JOIN facilities f ON f.id = s.facility_id
         """
     }
 }
