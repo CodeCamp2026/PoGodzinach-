@@ -25,7 +25,8 @@ Przed rozpoczęciem pracy:
 - Dostępność ma tylko `AVAILABLE` i `UNAVAILABLE`.
 - Kalendarz: krok 30 minut; minimalna rezerwacja 60 minut.
 - Harmonogram jest ręczny; bez automatycznego wyliczania z planu lekcji.
-- Operator szkoły ma wyłącznie ekran z jednorazowym QR i wynikiem.
+- Operator szkoły ma wyłącznie ekran kontroli: jednorazowy QR albo czytnik NFC HCE na Androidzie, zawsze z decyzją backendu.
+- Mieszkaniec skanuje QR operatora; Android może emulować kartę HCE. iOS i Expo Go używają fallbacku QR; nie udawaj NFC tagiem NDEF.
 - Nie twórz tabeli `access_logs`.
 
 ## Praca z API i bazą

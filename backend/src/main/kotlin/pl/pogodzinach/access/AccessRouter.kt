@@ -131,6 +131,26 @@ class AccessRouter(
                     return@post
                 }
                 val request = call.receive<VerifyAccessRequest>()
+                val facilityId = parseUuid(request.facilityId, "facilityId") ?: run {
+                    call.respond(HttpStatusCode.BadRequest, ApiError("INVALID_ID", "Nieprawidłowe facilityId"))
+                    return@post
+                }
+                val facility = facilityRepository.findById(facilityId)
+                if (facility == null || !facility.isActive) {
+                    call.respond(HttpStatusCode.NotFound, ApiError("FACILITY_NOT_FOUND", "Nie znaleziono aktywnego obiektu"))
+                    return@post
+                }
+                val membership = membershipRepository.findBySchoolAndUser(facility.schoolId, auth.userId)
+                val allowed = when (auth.role) {
+                    "MOSIR_ADMIN" -> true
+                    "SCHOOL_DIRECTOR" -> membership?.role == SchoolMembership.DIRECTOR
+                    "SCHOOL_OPERATOR" -> membership?.role == SchoolMembership.OPERATOR
+                    else -> false
+                }
+                if (!allowed) {
+                    call.respond(HttpStatusCode.Forbidden, ApiError("FORBIDDEN", "Brak uprawnień do tego obiektu"))
+                    return@post
+                }
                 val result = accessService.verify(request)
                 // Backend zwraca decyzję; 200 dla obu przypadków (granted/denied) - decyzja jest w body.
                 call.respond(HttpStatusCode.OK, result)

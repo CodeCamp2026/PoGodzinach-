@@ -84,7 +84,7 @@ export default function ReservationDetailsScreen() {
 
       {loadError && <ErrorMessage message={loadError} onRetry={load} />}
 
-      {canShowCode && <Button title="Pokaż kod wejścia" onPress={() => router.push(`/reservations/${id}/qr`)} />}
+      {canShowCode && <Button title="Wejście / wyjście" onPress={() => router.push(`/reservations/${id}/qr`)} />}
 
       {canCancel && !confirming && (
         <Button title="Anuluj rezerwację" variant="danger" onPress={() => setConfirming(true)} />

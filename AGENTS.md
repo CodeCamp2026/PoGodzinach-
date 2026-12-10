@@ -51,8 +51,9 @@ Jeżeli dokumenty są sprzeczne, nie wybieraj samodzielnie jednej wersji. Zgło�
 - Rezerwacje indywidualne i grupowe są w zakresie MVP.
 - Rezerwacje cykliczne dla firm tworzy dyrektor po uzgodnieniu z firmą.
 - Dyrektor może nadać pracownikowi uprawnienia operatora wejścia.
-- Operator wejścia ma tylko ekran wyświetlający jednorazowy QR i wynik weryfikacji. Nie dostaje panelu szkoły.
-- Mieszkaniec skanuje kod pracownika; dostęp weryfikuje wyłącznie backend. NFC jest nierozstrzygnięte.
+- Operator wejścia ma wyłącznie ekran kontroli: wyświetla challenge QR albo czyta kartę HCE na Androidzie i pokazuje decyzję backendu. Nie dostaje panelu szkoły.
+- Mieszkaniec skanuje kod QR pracownika albo przykłada telefon Android z aktywnym HCE do telefonu operatora. iOS/Expo Go/brak obsługi HCE musi mieć fallback QR. Nie używaj zwykłego NFC tagu.
+- NFC przenosi wyłącznie nieprzezroczyste poświadczenie; bez danych osobowych/rezerwacji. Backend pozostaje jedynym miejscem decyzji.
 - Nie twórz tabeli `access_logs`; została świadomie wyłączona dla uproszczenia.
 - Statystyki MOSiR są nice-to-have, nie blokują MVP.
 - Nie implementuj automatycznego generowania wolnych terminów na podstawie planu lekcji.
@@ -67,6 +68,7 @@ Jeżeli dokumenty są sprzeczne, nie wybieraj samodzielnie jednej wersji. Zgło�
 - Każdy endpoint administracyjny musi sprawdzać rolę i zakres placówki.
 - Operator wejścia nie może wywoływać endpointów zarządzania szkołą.
 - Nie loguj tokenów dostępu, kodów challenge ani danych uwierzytelniających.
+- HCE aktywuj tylko na ekranie użytkownika, ogranicz czas/odczyty i czyść poświadczenie przy wyjściu z ekranu.
 - Przy rezerwacji sprawdzaj kolizje w sposób odporny na równoczesne żądania.
 
 ## 6. Testy i jakość

@@ -43,7 +43,7 @@ Pracujemy równolegle w czterech obszarach. Backend Core oraz Reservations & Acc
 - Osoba 2 nie implementuje logiki przyznawania dostępu — ekran operatora wyświetla wyłącznie wynik zwrócony przez backend.
 - Osoba 3 przygotowuje i wykonuje testy oraz integrację; nie przejmuje na stałe implementacji funkcji należących do backendu lub frontendów.
 - Osoba 4 nie decyduje, czy użytkownik może wejść — aplikacja prezentuje kod/poświadczenie, a decyzję podejmuje backend.
-- Weryfikacja QR i NFC korzysta z jednego endpointu i tej samej logiki backendowej. Różni się tylko sposób odczytu credential przez operatora.
+- QR i NFC używają wspólnej backendowej walidacji dostępu; mobilka używa istniejącego kontraktu dla danego przepływu. Nie zmieniaj API bez uzgodnienia z właścicielem backendu.
 
 ---
 
@@ -142,8 +142,8 @@ Pracujemy równolegle w czterech obszarach. Backend Core oraz Reservations & Acc
 | M-006 | Formularz rezerwacji indywidualnej | P0 | Osoba 4 | TODO |
 | M-007 | Formularz rezerwacji grupowej | P1 | Osoba 4 | TODO |
 | M-008 | Lista rezerwacji | P1 | Osoba 4 | TODO |
-| M-009 | Prezentacja kodu QR | P0 | Osoba 4 | TODO |
-| M-010 | Integracja/ekran procesu NFC | P1 | Osoba 4 | TODO |
+| M-009 | QR operatora → skan użytkownika → check-in i wynik | P0 | Osoba 4 | DONE — kod; brak testu urządzeń |
+| M-010 | Android HCE użytkownika + czytnik NFC operatora, fallback QR | P1 | Osoba 4 | DONE — kod; brak testu urządzeń |
 
 ## 9. Panel webowy
 

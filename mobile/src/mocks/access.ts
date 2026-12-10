@@ -1,44 +1,84 @@
-// MOCK — weryfikacja wejścia bez backendu (MOBILE-4).
-// Credentiale testowe:
-//   "demo-ok"      → 1. skan WEJŚCIE, 2. skan WYJŚCIE, kolejne → odmowa TOKEN_ALREADY_USED
-//   "demo-expired" → odmowa TOKEN_EXPIRED
-//   credential wydany przez mock POST /reservations/:id/access-token → jak "demo-ok"
-//   inny           → odmowa ACCESS_DENIED
-// Stan skanów trzymany w pamięci (resetuje się po przeładowaniu aplikacji).
-import type { VerifyRequest, VerifyResponse } from '../api/types';
+// MOCK — kontrola wejścia bez backendu. Stan w pamięci jednego urządzenia, więc
+// operator i mieszkaniec na dwóch telefonach się nie widzą: niezgłoszony kod
+// operatora dostaje po 5 s status GRANTED, żeby dało się zobaczyć wynik.
+import { ApiError } from '../api/errors';
+import type {
+  Challenge,
+  ChallengeStatusResponse,
+  CheckInRequest,
+  CheckInResponse,
+  VerifyRequest,
+  VerifyResponse,
+} from '../api/types';
 import type { MockHandler } from './index';
 import { issuedCredentials } from './reservations';
 
 // MOCK
-const scanCount = new Map<string, number>();
+const challenges = new Map<string, { createdAt: number }>();
+let challengeCount = 0;
+
+// MOCK — pierwszy użytek = wejście, drugi = wyjście.
+const useCount = new Map<string, number>();
 
 // MOCK
-function denied(reason: string): VerifyResponse {
-  return { granted: false, result: 'ACCESS_DENIED', direction: 'ENTRY', reason };
-}
-
-// MOCK
-function verify({ credential }: VerifyRequest): VerifyResponse {
-  if (credential === 'demo-expired') return denied('TOKEN_EXPIRED');
-  const isDemo = credential === 'demo-ok';
-  if (!isDemo && !issuedCredentials.has(credential)) return denied('ACCESS_DENIED');
-
-  const count = (scanCount.get(credential) ?? 0) + 1;
-  scanCount.set(credential, count);
-  if (count > 2) return denied('TOKEN_ALREADY_USED');
-
-  const validUntil = new Date(Date.now() + 60 * 60 * 1000).toISOString();
-  return {
-    granted: true,
-    result: 'ACCESS_GRANTED',
-    direction: count === 1 ? 'ENTRY' : 'EXIT',
-    reservationId: '00000000-0000-0000-0000-0000000000r1',
-    facilityName: isDemo ? 'Boisko Orlik (test)' : undefined,
-    validUntil,
-  };
+function validUntil(): string {
+  return new Date(Date.now() + 60 * 60 * 1000).toISOString();
 }
 
 // MOCK
 export const accessHandlers: MockHandler[] = [
-  { method: 'POST', path: '/access/verify', handle: ({ body }) => verify(body as VerifyRequest) },
+  {
+    method: 'POST',
+    path: '/access/challenges',
+    handle: (): Challenge => {
+      challengeCount += 1;
+      const challengeId = `mock-challenge-${challengeCount}`;
+      challenges.set(challengeId, { createdAt: Date.now() });
+      return {
+        challengeId,
+        code: `mock-code-${challengeCount}`,
+        expiresAt: new Date(Date.now() + 60_000).toISOString(),
+      };
+    },
+  },
+  {
+    method: 'GET',
+    path: '/access/challenges/:id',
+    handle: ({ params }): ChallengeStatusResponse => {
+      const challenge = challenges.get(params.id);
+      if (!challenge) throw new ApiError('CHALLENGE_NOT_FOUND', 'Challenge nie istnieje', 404);
+      const status = Date.now() - challenge.createdAt >= 5000 ? 'GRANTED' : 'PENDING';
+      return { challengeId: params.id, status };
+    },
+  },
+  {
+    method: 'POST',
+    path: '/access/check-in',
+    handle: ({ body }): CheckInResponse => {
+      const { credential } = body as CheckInRequest;
+      const uses = (useCount.get(credential) ?? 0) + 1;
+      useCount.set(credential, uses);
+      if (!issuedCredentials.has(credential) || uses > 2) {
+        return { granted: false, result: 'ACCESS_DENIED', reason: uses > 2 ? 'DIRECTION_MISMATCH' : 'TOKEN_INVALID' };
+      }
+      return { granted: true, result: 'ACCESS_GRANTED', facilityName: 'Obiekt testowy', validUntil: validUntil() };
+    },
+  },
+  {
+    method: 'POST',
+    path: '/access/verify',
+    handle: ({ body }): VerifyResponse => {
+      const { credential } = body as VerifyRequest;
+      const uses = (useCount.get(credential) ?? 0) + 1;
+      useCount.set(credential, uses);
+      if (uses > 2) return { granted: false, result: 'ACCESS_DENIED', reason: 'TOKEN_ALREADY_USED' };
+      return {
+        granted: true,
+        result: 'ACCESS_GRANTED',
+        direction: uses === 1 ? 'ENTRY' : 'EXIT',
+        facilityName: 'Obiekt testowy',
+        validUntil: validUntil(),
+      };
+    },
+  },
 ];

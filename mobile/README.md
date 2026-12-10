@@ -1,8 +1,16 @@
 # Aplikacja mobilna — Sport po dzwonku
 
-Expo SDK 58 + React Native + TypeScript + expo-router. Mieszkańcy: mapa, rezerwacje, kod QR. Operator wejścia: skaner QR.
+Expo SDK 58 + React Native + TypeScript + expo-router. Mieszkańcy: mapa, rezerwacje, kod QR. Operator wejścia: kod QR dla mieszkańca albo odczyt NFC.
 
-Mapa (MapLibre) wymaga dev builda. W Expo Go działa wszystko poza mapą (zamiast niej komunikat; lista obiektów działa). Wejście na obiekt wyłącznie kodem QR.
+Mapa (MapLibre) wymaga dev builda. W Expo Go działa wszystko poza mapą (zamiast niej komunikat; lista obiektów działa). Wejście i wyjście: pracownik pokazuje jednorazowy kod QR (60 s), mieszkaniec go skanuje. Na Androidzie z dev buildem także NFC (patrz niżej).
+
+## NFC (tylko Android, tylko zbudowana aplikacja)
+
+Własny moduł `modules/pogodzinach-nfc`: telefon mieszkańca emuluje kartę (HCE, AID `F05047445A414343`), telefon operatora czyta ją przez ISO-DEP. Karta działa do 60 s po naciśnięciu „Użyj NFC”, na odblokowanym ekranie i na jeden odczyt. W Expo Go i na iPhonie aplikacja pokazuje, że trzeba użyć QR. Po dodaniu lub zmianie modułu potrzebny jest nowy build.
+
+HCE na iOS nie jest częścią tego builda. Apple udostępnia HCE po przyznaniu entitlementu dla kwalifikowanych use case’ów; device-to-device wymaga m.in. organizacji z EOG oraz wykazania prawa i wymaganych zgód regulacyjnych. Do czasu potwierdzenia kwalifikacji aplikacja iPhone używa QR. Android HCE wymaga funkcji `HostApduService` i sprawdzenia obsługi HCE przez urządzenie; Expo Go nie ładuje własnego kodu natywnego.
+
+Dokumentacja platform: [Android HCE](https://developer.android.com/develop/connectivity/nfc/hce), [Apple HCE i warunki entitlementu](https://developer.apple.com/support/hce-transactions-in-apps/), [Expo: własny kod natywny](https://docs.expo.dev/workflow/customizing/).
 
 ## Wymagania
 
@@ -68,7 +76,7 @@ Po zmianie `.env` zrestartuj `npx expo start` (z opcją `-c`, żeby wyczyścić 
 
 ## Expo Go (bez builda — najprostsze)
 
-Działa na Androidzie i iPhonie z aplikacją **Expo Go** ze sklepu (wersja dla SDK 58). Mapa (MapLibre) to moduł natywny spoza Expo Go — w Expo Go zamiast mapy jest komunikat, reszta aplikacji działa: logowanie, lista i szczegóły obiektów, rezerwacje, kod QR, skaner QR operatora.
+Działa na Androidzie i iPhonie z aplikacją **Expo Go** ze sklepu (wersja dla SDK 58). Mapa (MapLibre) to moduł natywny spoza Expo Go — w Expo Go zamiast mapy jest komunikat, reszta aplikacji działa: logowanie, lista i szczegóły obiektów, rezerwacje, wejście kodem QR (bez NFC).
 
 1. Laptop i telefon w tej samej sieci Wi-Fi, `mobile/.env` ustawiony.
 2. Na laptopie:
@@ -108,13 +116,14 @@ app/                  ekrany (expo-router)
   index.tsx           start: GET /auth/me → przekierowanie wg roli
   (auth)/             logowanie, rejestracja
   (user)/             zakładki mieszkańca: map, list, reservations, account; facility/[id]
-  (operator)/         wyłącznie ekran skanera (scanner)
+  (operator)/         wybór obiektu i kontrola wejścia (QR / NFC)
 src/api/              client.ts (fetch + JWT + ApiError), types.ts, funkcje endpointów
 src/auth/             kontekst sesji (token w expo-secure-store)
 src/components/ui/    Button, Screen, Loading, ErrorMessage, EmptyState, TextField, theme
 src/features/         logika i komponenty poszczególnych funkcji
 src/mocks/            tymczasowe dane (// MOCK) — usuwane przed demo
 plugins/              lokalny config plugin (http do lokalnego backendu na Androidzie)
+modules/              lokalny moduł natywny NFC (Android)
 ```
 
 Importy z `src` przez alias `@/`, np. `import { api } from '@/api/client'`.

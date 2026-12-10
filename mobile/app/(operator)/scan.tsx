@@ -1,22 +1,21 @@
-import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
-import { useRef, useState } from 'react';
-import { Linking, StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 
-import { verifyAccess } from '@/api/access';
-import { Button, EmptyState, Loading, Screen, colors, errorMessage, fontSize, spacing } from '@/components/ui';
-import { VerifyResult, type VerifyOutcome } from '@/features/operator/VerifyResult';
+import type { AccessDirection } from '@/api/types';
+import { Button, EmptyState, Screen, spacing } from '@/components/ui';
+import { NfcReaderPanel } from '@/features/operator/NfcReaderPanel';
+import { QrChallenge } from '@/features/operator/QrChallenge';
 
-/** Ten sam kod nie jest wysyłany ponownie przez 3 s (kamera zgłasza kod wiele razy na sekundę). */
-const SAME_CODE_COOLDOWN_MS = 3000;
+type Mode = 'QR' | 'NFC';
 
-export default function OperatorScan() {
+export default function OperatorAccess() {
   const { facilityId, facilityName } = useLocalSearchParams<{ facilityId?: string; facilityName?: string }>();
-  const [permission, requestPermission] = useCameraPermissions();
-  const [verifying, setVerifying] = useState(false);
-  const [outcome, setOutcome] = useState<VerifyOutcome | null>(null);
-  const busy = useRef(false);
-  const lastCode = useRef<{ data: string; at: number } | null>(null);
+  const [mode, setMode] = useState<Mode>('QR');
+  const [direction, setDirection] = useState<AccessDirection>('ENTRY');
+  // Zmiana numeru zaczyna obsługę następnej osoby od zera.
+  const [run, setRun] = useState(0);
+  const next = () => setRun((n) => n + 1);
 
   if (!facilityId) {
     return (
@@ -26,84 +25,58 @@ export default function OperatorScan() {
     );
   }
 
-  async function verify(credential: string) {
-    if (!facilityId) return;
-    busy.current = true;
-    setVerifying(true);
-    try {
-      setOutcome({ kind: 'response', response: await verifyAccess({ credential, method: 'QR', facilityId }) });
-    } catch (e) {
-      setOutcome({ kind: 'error', message: errorMessage(e) });
-    } finally {
-      setVerifying(false);
-    }
-  }
-
-  function onBarcodeScanned({ data }: BarcodeScanningResult) {
-    if (busy.current || !data) return;
-    const now = Date.now();
-    if (lastCode.current && lastCode.current.data === data && now - lastCode.current.at < SAME_CODE_COOLDOWN_MS) return;
-    lastCode.current = { data, at: now };
-    void verify(data);
-  }
-
-  function scanNext() {
-    // Odliczanie 3 s liczone od zamknięcia wyniku, żeby ten sam kod przed kamerą nie poszedł od razu drugi raz.
-    if (lastCode.current) lastCode.current.at = Date.now();
-    setOutcome(null);
-    busy.current = false;
-  }
-
-  if (outcome) {
-    return (
-      <>
-        <Stack.Screen options={{ title: facilityName ?? 'Wynik' }} />
-        <VerifyResult outcome={outcome} onNext={scanNext} />
-      </>
-    );
-  }
-
-  if (!permission) return <Loading text="Sprawdzanie dostępu do aparatu…" />;
-
-  if (!permission.granted) {
-    return (
-      <Screen>
-        <EmptyState
-          title="Brak dostępu do aparatu"
-          description="Aparat jest potrzebny do skanowania kodów QR przy wejściu."
-          actionTitle={permission.canAskAgain ? 'Zezwól na aparat' : 'Otwórz ustawienia'}
-          onAction={() => (permission.canAskAgain ? void requestPermission() : void Linking.openSettings())}
-        />
-      </Screen>
-    );
-  }
-
   return (
-    <View style={styles.container}>
-      <Stack.Screen options={{ title: facilityName ?? 'Skanowanie' }} />
-      <CameraView
-        style={styles.camera}
-        facing="back"
-        barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
-        onBarcodeScanned={verifying ? undefined : onBarcodeScanned}
+    <Screen scroll>
+      <Stack.Screen options={{ title: facilityName ?? 'Kontrola wejścia' }} />
+      <Switch
+        value={mode}
+        options={[
+          ['QR', 'Kod QR'],
+          ['NFC', 'NFC'],
+        ]}
+        onChange={setMode}
       />
-      <View style={styles.panel}>
-        {verifying ? (
-          <Loading text="Weryfikacja…" />
-        ) : (
-          <>
-            <Text style={styles.hint}>Skieruj aparat na kod QR mieszkańca.</Text>
-            <Button title="Zmień obiekt" variant="secondary" onPress={() => router.back()} />
-          </>
-        )}
-      </View>
+      {mode === 'QR' ? (
+        <>
+          <Switch
+            value={direction}
+            options={[
+              ['ENTRY', 'Wejście'],
+              ['EXIT', 'Wyjście'],
+            ]}
+            onChange={setDirection}
+          />
+          <QrChallenge key={`${direction}-${run}`} facilityId={facilityId} direction={direction} onNext={next} />
+        </>
+      ) : (
+        <NfcReaderPanel key={run} facilityId={facilityId} onNext={next} />
+      )}
+      <Button title="Zmień obiekt" variant="secondary" onPress={() => router.back()} />
+    </Screen>
+  );
+}
+
+function Switch<T extends string>({
+  value,
+  options,
+  onChange,
+}: {
+  value: T;
+  options: [T, string][];
+  onChange: (next: T) => void;
+}) {
+  return (
+    <View style={styles.switch}>
+      {options.map(([option, label]) => (
+        <View key={option} style={styles.option}>
+          <Button title={label} variant={option === value ? 'primary' : 'secondary'} onPress={() => onChange(option)} />
+        </View>
+      ))}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.background },
-  camera: { flex: 1 },
-  panel: { padding: spacing.md, gap: spacing.md, minHeight: 160 },
-  hint: { fontSize: fontSize.md, color: colors.text, textAlign: 'center' },
+  switch: { flexDirection: 'row', gap: spacing.sm },
+  option: { flex: 1 },
 });

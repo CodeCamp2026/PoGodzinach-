@@ -1,5 +1,4 @@
 // MOCK — obiekty sportowe w Lublinie (3 szkoły, 6 obiektów). Usuwane przed demo.
-import { ApiError } from '../api/errors';
 import type { Facility } from '../api/types';
 import type { MockHandler } from './index';
 
@@ -85,16 +84,7 @@ export const facilityHandlers: MockHandler[] = [
     path: '/facilities',
     handle: ({ query }) =>
       mockFacilities.filter(
-        (f) => (!query.type || f.type === query.type) && (!query.schoolId || f.schoolId === query.schoolId),
+        (f) => !query.schoolId || f.schoolId === query.schoolId,
       ),
-  },
-  {
-    method: 'GET',
-    path: '/facilities/:id',
-    handle: ({ params }) => {
-      const facility = mockFacilities.find((f) => f.id === params.id);
-      if (!facility) throw new ApiError('FACILITY_NOT_FOUND', 'Nie znaleziono obiektu.', 404);
-      return facility;
-    },
   },
 ];

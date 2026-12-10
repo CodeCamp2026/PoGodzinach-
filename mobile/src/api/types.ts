@@ -54,6 +54,7 @@ export type Facility = {
   schoolId: Uuid;
   name: string;
   type: FacilityType;
+  schoolName?: string;
   description: string | null;
   /** Domyślnie adres szkoły. */
   address: string | null;
@@ -63,11 +64,9 @@ export type Facility = {
 };
 
 export type FacilityFilters = {
+  /** Filtrowany w aplikacji — backend obsługuje tylko `schoolId`. */
   type?: FacilityType;
   schoolId?: Uuid;
-  lat?: number;
-  lng?: number;
-  radiusKm?: number;
 };
 
 // ---------- Dostępność ----------
@@ -127,18 +126,55 @@ export type CreateReservationRequest = {
   participantsCount: number;
 };
 
-// ---------- Dostęp (kod QR) ----------
+// ---------- Dostęp (QR i NFC) ----------
 
-/** ZAŁOŻENIE: kształt odpowiedzi POST /reservations/{id}/access-token nie jest opisany w ARCHITECTURE.md. */
+/** Odpowiedź POST /reservations/{id}/access-token. */
 export type AccessTokenResponse = {
-  /** Losowy, nieprzezroczysty credential zapisany w kodzie QR. */
+  /** Losowy, nieprzezroczysty credential. Wejście i wyjście muszą użyć tego samego. */
   credential: string;
   validFrom: IsoDateTime;
   validUntil: IsoDateTime;
 };
 
-/** Aplikacja przekazuje credential wyłącznie kodem QR. */
-export type AccessMethod = 'QR';
+export type AccessDirection = 'ENTRY' | 'EXIT';
+
+/** POST /access/challenges */
+export type CreateChallengeRequest = {
+  facilityId: Uuid;
+  direction: AccessDirection;
+};
+
+export type Challenge = {
+  challengeId: Uuid;
+  code: string;
+  expiresAt: IsoDateTime;
+};
+
+export type ChallengeStatus = 'PENDING' | 'GRANTED' | 'DENIED' | 'EXPIRED';
+
+export type ChallengeStatusResponse = {
+  challengeId: Uuid;
+  status: ChallengeStatus;
+  reason?: string;
+};
+
+/** POST /access/check-in — `challengeCode` bez prefiksu `pgd-access:v1:`. */
+export type CheckInRequest = {
+  challengeCode: string;
+  credential: string;
+};
+
+export type CheckInResponse = {
+  granted: boolean;
+  result: 'ACCESS_GRANTED' | 'ACCESS_DENIED';
+  reservationId?: Uuid;
+  facilityName?: string;
+  validUntil?: IsoDateTime;
+  reason?: string;
+};
+
+/** /access/verify jest w aplikacji używany tylko dla NFC. */
+export type AccessMethod = 'NFC';
 
 export type VerifyRequest = {
   credential: string;
@@ -146,15 +182,12 @@ export type VerifyRequest = {
   facilityId: Uuid;
 };
 
-export type AccessDirection = 'ENTRY' | 'EXIT';
-
 export type VerifyResponse = {
   granted: boolean;
   result: 'ACCESS_GRANTED' | 'ACCESS_DENIED';
-  /** Pierwszy skan = ENTRY, drugi = EXIT (pole spoza ARCHITECTURE.md — do potwierdzenia z backendem). */
+  /** Backend sam przyjmuje pierwszy odczyt jako wejście, drugi jako wyjście. */
   direction?: AccessDirection;
   reason?: string;
-  reservationId?: Uuid;
   facilityName?: string;
   validUntil?: IsoDateTime;
 };

@@ -11,7 +11,7 @@
 - Aplikacja mobilna dla mieszkańców.
 - Panel webowy dla MOSiR i szkół.
 - Dedykowany, uproszczony ekran operatora wejścia.
-- Moduł kontroli dostępu (QR challenge; NFC nierozstrzygnięte).
+- Moduł kontroli dostępu: QR challenge oraz Android HCE (iOS korzysta z QR fallbacku).
 - Bez mikroserwisów na etapie MVP.
 - Bez integracji płatności.
 - Bez tabeli `access_logs`.
@@ -27,7 +27,7 @@
 | Baza danych | PostgreSQL | Dane transakcyjne |
 | Mapa | OpenFreeMap / kompatybilny renderer | Bez przechowywania kafelków w bazie |
 | QR | Generowanie (operator) i skanowanie (mieszkaniec) | Challenge i token weryfikowane przez backend |
-| NFC | Nierozstrzygnięte | Poza przepływem QR challenge |
+| NFC | Android HCE + ISO-DEP/APDU | Telefon mieszkańca emuluje kartę, telefon operatora czyta nieprzezroczysty token; bez NDEF/danych rezerwacji |
 
 ## 3. Moduły backendu
 
@@ -61,14 +61,15 @@ Firma nie musi mieć konta w MVP. Dane firmy są przechowywane przy rezerwacji/s
 | Zarządzanie pracownikami | Tak | W obrębie szkoły | Nie | Nie |
 | Tworzenie rezerwacji dla siebie | Opcjonalnie | Tak | Nie | Tak |
 | Tworzenie serii firmowej | Tak | Tak | Nie | Nie |
-| Wyświetlanie QR challenge i wyniku | Tak | Tak | Tak | Nie |
+| QR challenge / czytnik NFC i wynik | Tak | Tak | Tak | Nie |
 | Check-in po zeskanowaniu QR | Nie | Nie | Nie | Tak |
+| Weryfikacja credentialu odczytanego przez NFC | Tak | W obrębie szkoły | W obrębie szkoły | Nie |
 | Podgląd własnych rezerwacji | Tak | Tak | Nie | Tak |
 | Raporty/statystyki | Tak | Opcjonalnie | Nie | Nie |
 
 \* Uprawnienia dyrektora do edycji danych obiektu powinny być ograniczone do placówki. MOSiR zachowuje uprawnienia nadrzędne.
 
-Operator ma dostęp wyłącznie do widoku z kodem QR i wynikiem weryfikacji. Nie otrzymuje poświadczeń mieszkańca i nie podejmuje samodzielnie decyzji o przyznaniu dostępu. Nie jest to ogólna rola pracownika z dostępem do dashboardu.
+Operator ma dostęp wyłącznie do widoku kontroli QR/NFC i wyniku weryfikacji. W trybie NFC otrzymuje token tylko chwilowo od natywnego czytnika i wysyła go do backendu; nie podejmuje samodzielnie decyzji o przyznaniu dostępu. Nie jest to ogólna rola pracownika z dostępem do dashboardu.
 
 ## 5. Model danych
 
@@ -411,9 +412,9 @@ Przykład:
 
 Backend generuje konkretne wystąpienia i najpierw sprawdza wszystkie konflikty. Domyślna polityka: jeśli choć jedno wystąpienie koliduje, nie zapisuj serii automatycznie; zwróć listę konfliktowych dat do decyzji dyrektora.
 
-### 8.7 Kontrola dostępu — QR challenge
+### 8.7 Kontrola dostępu — QR challenge i NFC
 
-**Główna zasada:** backend jest jedynym miejscem odpowiedzialnym za decyzję. Pracownik wyświetla jednorazowy kod, mieszkaniec skanuje go i zgłasza się swoim poświadczeniem rezerwacji, a ekran pracownika tylko odczytuje wynik. NFC jest nierozstrzygnięte i nie należy do tego przepływu.
+**Główna zasada:** backend jest jedynym miejscem odpowiedzialnym za decyzję. QR pozostaje w kierunku operator → mieszkaniec: pracownik wyświetla jednorazowy challenge, mieszkaniec skanuje go i wysyła swoje poświadczenie, a pracownik odpytuje wynik. NFC jest alternatywnym kanałem Android HCE, bez zmiany kontraktu API.
 
 | Method | Endpoint | Dostęp | Opis |
 |---|---|---|---|
@@ -422,6 +423,7 @@ Backend generuje konkretne wystąpienia i najpierw sprawdza wszystkie konflikty.
 | POST | `/api/v1/access/challenges` | SCHOOL_OPERATOR, SCHOOL_DIRECTOR, MOSIR_ADMIN (w zakresie obiektu) | Utworzenie challenge |
 | GET | `/api/v1/access/challenges/{challengeId}` | Twórca challenge | Status challenge |
 | POST | `/api/v1/access/check-in` | USER | Zgłoszenie wejścia/wyjścia po zeskanowaniu kodu |
+| POST | `/api/v1/access/verify` | SCHOOL_OPERATOR, SCHOOL_DIRECTOR, MOSIR_ADMIN (w zakresie obiektu) | Istniejąca weryfikacja tokenu odczytanego przez NFC (`method: NFC`) |
 
 #### Utworzenie challenge
 
@@ -471,6 +473,16 @@ Odpowiedź przy odmowie:
 ```
 `status`: `PENDING`, `GRANTED`, `DENIED`, `EXPIRED`. Odpowiedź nie zawiera danych mieszkańca ani rezerwacji.
 
+#### NFC — Android HCE
+
+1. Mieszkaniec otwiera ekran rezerwacji i aktywuje kartę HCE. Aplikacja używa istniejącego, nieprzezroczystego credentialu dostępu.
+2. Natywny `HostApduService` udostępnia credential przez ISO-DEP/APDU tylko po wybraniu aplikacji (AID `F05047445A414343`), przez maks. 60 sekund i jeden odczyt. Credential jest tylko w pamięci na czas ekranu; protokół nie zawiera danych osobowych, rezerwacji ani obiektu. Nie używamy NDEF.
+3. Telefon operatora odczytuje credential i wysyła istniejącym requestem `POST /api/v1/access/verify`: `{ "credential": "…", "method": "NFC", "facilityId": "UUID" }`.
+4. Backend sprawdza sesję i członkostwo operatora przy obiekcie, a następnie weryfikuje token, rezerwację, czas i obiekt wspólną logiką `AccessTokenService.evaluateAccess`. Odpowiedź tego endpointu jest decyzją; kierunek wejścia/wyjścia backend rozpoznaje z użycia tokenu.
+5. Jeśli telefon nie ma NFC/HCE, NFC jest wyłączone, aplikacja działa w Expo Go albo użytkownik ma iPhone'a, aplikacja kieruje do QR challenge. Expo Go nie zawiera własnego modułu natywnego. Pełne HCE na iOS wymaga osobnego entitlementu Apple; dostępność dla tego zastosowania nie jest gwarantowana.
+
+Androidowy AID jest prywatny dla demonstratora; przed produkcyjnym wdrożeniem należy sprawdzić/uzyskać rejestrację AID. HCE wymaga fizycznych telefonów z NFC i własnego development builda.
+
 #### Diagram przepływu
 
 ```mermaid
@@ -511,7 +523,7 @@ Nie przechowujemy `access_logs`. Challenge to krótkotrwały stan operacyjny (5.
 1. Dyrektor otwiera listę pracowników.
 2. Dodaje użytkownika jako operatora wejścia.
 3. Operator loguje się do uproszczonego widoku.
-4. Widzi wyłącznie ekran z kodem QR i wynikiem weryfikacji.
+4. Widzi wyłącznie ekran kontroli QR/NFC oraz wynik weryfikacji.
 5. Dyrektor może odebrać dostęp.
 
 ### 9.4 Ustawienie dostępności
@@ -548,6 +560,12 @@ Nie przechowujemy `access_logs`. Challenge to krótkotrwały stan operacyjny (5.
 4. Backend jako jedyne miejsce w systemie weryfikuje challenge, poświadczenie, rezerwację, czas, obiekt i uprawnienia.
 5. Operator widzi jednoznaczną decyzję: zezwolenie albo odmowę. Po 60 s bez zgłoszenia pojawia się nowy kod.
 
+### 9.8 Wejście/wyjście przez NFC
+1. Użytkownik wybiera kartę NFC w aplikacji Android; credential pozostaje aktywny w pamięci maks. 60 s i jest dostępny dla jednego odczytu.
+2. Operator wybiera tryb NFC i przykłada telefon do telefonu mieszkańca.
+3. Aplikacja operatora wysyła odczytany credential i `facilityId` do istniejącego `/api/v1/access/verify` z `method: NFC`.
+4. Backend weryfikuje uprawnienie i zwraca decyzję; operator ją wyświetla. Brak obsługi NFC kieruje użytkownika do QR.
+
 ## 10. Obsługa błędów
 
 | Kod | Znaczenie |
@@ -574,6 +592,7 @@ Nie przechowujemy `access_logs`. Challenge to krótkotrwały stan operacyjny (5.
 - Tokeny aktywacyjne i dostępu generuj kryptograficznie bezpiecznym generatorem.
 - Nie używaj ID rezerwacji jako tokenu QR.
 - QR challenge: CSPRNG ≥128 bitów, przechowywany tylko hash, 60 sekund, jednorazowy, powiązany z obiektem, kierunkiem i twórcą; nie loguj kodu.
+- NFC HCE: nie umieszczaj PII/rezerwacji w APDU; aktywuj kartę na 60 sekund i jeden odczyt, trzymaj credential tylko w pamięci natywnej i wyczyść po wyjściu z ekranu.
 - Challenge nie dowodzi fizycznej obecności (kod można przesłać dalej w czasie ważności).
 - Ogranicz ważność tokenu dostępu do terminu rezerwacji i uzgodnionego bufora.
 - Sprawdzaj role i przynależność do placówki po stronie backendu.
@@ -595,9 +614,9 @@ Nie przechowujemy `access_logs`. Challenge to krótkotrwały stan operacyjny (5.
 | Minimalna rezerwacja | 60 minut |
 | Plan lekcji | Bez automatycznego przetwarzania w MVP |
 | Harmonogram | Ręcznie ustawiany |
-| Pracownik | Wyłącznie ekran z QR challenge i wynikiem |
+| Pracownik | Wyłącznie ekran kontroli QR challenge/NFC i wyniku |
 | Kierunek skanowania | Mieszkaniec skanuje kod pracownika |
-| NFC | Nierozstrzygnięte |
+| NFC | Android HCE; iOS używa QR, dopóki Apple nie przyzna wymaganego entitlementu |
 | Rezerwacje | Indywidualne, grupowe, cykliczne firmowe |
 | Firmy | Rezerwacje tworzy dyrektor |
 | Access logs | Brak tabeli |
