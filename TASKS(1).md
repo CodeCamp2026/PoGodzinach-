@@ -76,7 +76,7 @@ Pracujemy równolegle w czterech obszarach. Backend Core oraz Reservations & Acc
 | B-011 | Model i migracja `facilities` | P0 | Osoba 1 | DONE |
 | B-012 | Endpointy CRUD placówek dla MOSiR | P0 | Osoba 1 | DONE |
 | B-013 | Endpointy CRUD/dezaktywacji obiektów dla MOSiR | P0 | Osoba 1 | DONE |
-| B-014 | Endpoint generowania jednorazowego tokenu dyrektora | P0 | Osoba 1 | TODO |
+| B-014 | Endpoint generowania jednorazowego tokenu dyrektora | P0 | Osoba 1 | DONE |
 | B-015 | Endpoint aktywacji dyrektora | P0 | Osoba 1 | TODO |
 
 ## 4. Szkoła i dostępność

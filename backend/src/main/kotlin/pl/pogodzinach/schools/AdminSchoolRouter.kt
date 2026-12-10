@@ -39,6 +39,12 @@ data class SchoolResponse(
     val updatedAt: String?
 )
 
+@Serializable
+data class ActivationTokenResponse(
+    val activationToken: String,
+    val expiresAt: String
+)
+
 fun School.toResponse(): SchoolResponse = SchoolResponse(
     id = id!!.toString(),
     name = name,
@@ -51,7 +57,8 @@ fun School.toResponse(): SchoolResponse = SchoolResponse(
 
 class AdminSchoolRouter(
     private val authRouter: AuthRouter,
-    private val schoolRepository: SchoolRepository
+    private val schoolRepository: SchoolRepository,
+    private val schoolService: SchoolService
 ) {
     fun Route.adminSchoolRoutes() {
         route("/api/v1/admin/schools") {
@@ -127,6 +134,21 @@ class AdminSchoolRouter(
                     longitude = request.longitude ?: existing.longitude
                 )
                 call.respond(schoolRepository.update(updated).toResponse())
+            }
+
+            post("/{schoolId}/activation-token") {
+                if (authRouter.requireSystemRole(call, MOSIR_ADMIN) == null) return@post
+                val schoolId = parseUuid(call.parameters["schoolId"])
+                if (schoolId == null) {
+                    call.respond(HttpStatusCode.BadRequest, ApiError("INVALID_REQUEST", "Nieprawidłowy identyfikator placówki"))
+                    return@post
+                }
+                val generated = schoolService.generateActivationToken(schoolId)
+                if (generated == null) {
+                    call.respond(HttpStatusCode.NotFound, ApiError("SCHOOL_NOT_FOUND", "Nie znaleziono placówki"))
+                    return@post
+                }
+                call.respond(ActivationTokenResponse(generated.token, generated.expiresAt.toString()))
             }
         }
     }

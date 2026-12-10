@@ -1,6 +1,7 @@
 package pl.pogodzinach.schools
 
 import java.sql.ResultSet
+import java.time.Instant
 import java.util.UUID
 import javax.sql.DataSource
 
@@ -67,6 +68,23 @@ class SchoolRepository(private val dataSource: DataSource) {
             val rs = ps.executeQuery()
             if (rs.next()) return mapRow(rs)
             throw NoSuchElementException("Nie znaleziono placówki")
+        } finally {
+            conn.close()
+        }
+    }
+
+    fun setActivationToken(schoolId: UUID, tokenHash: String, expiresAt: Instant): School? {
+        val conn = dataSource.connection
+        try {
+            val ps = conn.prepareStatement(
+                "UPDATE schools SET activation_token_hash = ?, activation_token_expires_at = ?, updated_at = NOW() " +
+                    "WHERE id = ? RETURNING $columns"
+            )
+            ps.setString(1, tokenHash)
+            ps.setTimestamp(2, java.sql.Timestamp.from(expiresAt))
+            ps.setObject(3, schoolId)
+            val rs = ps.executeQuery()
+            return if (rs.next()) mapRow(rs) else null
         } finally {
             conn.close()
         }

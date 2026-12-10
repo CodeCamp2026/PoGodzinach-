@@ -17,6 +17,7 @@ import pl.pogodzinach.facilities.AdminFacilityRouter
 import pl.pogodzinach.facilities.FacilityRepository
 import pl.pogodzinach.schools.AdminSchoolRouter
 import pl.pogodzinach.schools.SchoolRepository
+import pl.pogodzinach.schools.SchoolService
 import pl.pogodzinach.users.UserRepository
 
 fun main() {
@@ -42,7 +43,8 @@ fun Application.module() {
 
     val schoolRepository = SchoolRepository(dataSource)
     val facilityRepository = FacilityRepository(dataSource)
-    val adminSchoolRouter = AdminSchoolRouter(authRouter, schoolRepository)
+    val schoolService = SchoolService(schoolRepository)
+    val adminSchoolRouter = AdminSchoolRouter(authRouter, schoolRepository, schoolService)
     val adminFacilityRouter = AdminFacilityRouter(authRouter, schoolRepository, facilityRepository)
 
     routing {
