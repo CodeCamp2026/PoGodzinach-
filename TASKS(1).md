@@ -61,7 +61,7 @@ Pracujemy równolegle w czterech obszarach. Backend Core oraz Reservations & Acc
 
 | ID | Zadanie | Priorytet | Właściciel | Status |
 |---|---|---|---|---|
-| B-001 | Utworzyć konfigurację aplikacji Kotlin/JVM | P0 | Osoba 1 | TODO |
+| B-001 | Utworzyć konfigurację aplikacji Kotlin/JVM | P0 | Osoba 1 | DONE |
 | B-002 | Skonfigurować PostgreSQL i migracje | P0 | Osoba 1 | TODO |
 | B-003 | Utworzyć encję użytkownika i logowanie | P0 | Osoba 1 | TODO |
 | B-004 | Dodać role MOSIR_ADMIN, SCHOOL_DIRECTOR, SCHOOL_OPERATOR, USER | P0 | Osoba 1 | TODO |
