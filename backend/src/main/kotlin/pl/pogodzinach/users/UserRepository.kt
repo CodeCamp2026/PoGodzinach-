@@ -33,8 +33,7 @@ class UserRepository(private val dataSource: javax.sql.DataSource) {
         val conn = dataSource.connection
         try {
             val ps = conn.prepareStatement(
-                "INSERT INTO users (email, password_hash, first_name, last_name, system_role) VALUES (?, ?, ?, ?, ?) RETURNING id, email, password_hash, first_name, last_name, system_role, created_at, updated_at",
-                java.sql.Statement.RETURN_GENERATED_KEYS
+                "INSERT INTO users (email, password_hash, first_name, last_name, system_role) VALUES (?, ?, ?, ?, ?) RETURNING id, email, password_hash, first_name, last_name, system_role, created_at, updated_at"
             )
             ps.setString(1, user.email)
             ps.setString(2, user.passwordHash)
