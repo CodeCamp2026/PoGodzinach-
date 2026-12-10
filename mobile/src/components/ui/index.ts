@@ -4,4 +4,4 @@ export { ErrorMessage, errorMessage } from './ErrorMessage';
 export { Loading } from './Loading';
 export { Screen } from './Screen';
 export { TextField } from './TextField';
-export { colors, fontSize, radius, spacing } from './theme';
+export { colors, fontSize, layout, radius, spacing } from './theme';
