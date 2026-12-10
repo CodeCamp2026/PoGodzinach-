@@ -1,16 +1,13 @@
-import { Platform } from 'react-native';
 import NfcManager, { Ndef, NfcTech } from 'react-native-nfc-manager';
+
+import { ensureNfcReady } from './ensureNfcReady';
 
 /**
  * Czeka na przyłożenie tagu NFC (np. telefonu mieszkańca emulującego tag) i zwraca tekst
  * z pierwszego rekordu NDEF — credential, ten sam co w kodzie QR. Rzuca Error z komunikatem po polsku.
  */
 export async function readCredential(): Promise<string> {
-  if (Platform.OS !== 'android') throw new Error('Odczyt NFC jest dostępny tylko na Androidzie.');
-  if (!(await NfcManager.isSupported())) throw new Error('To urządzenie nie obsługuje NFC.');
-  await NfcManager.start();
-  if (!(await NfcManager.isEnabled())) throw new Error('NFC jest wyłączone. Włącz NFC w ustawieniach telefonu.');
-
+  await ensureNfcReady();
   try {
     await NfcManager.requestTechnology(NfcTech.Ndef);
     const tag = await NfcManager.getTag();
