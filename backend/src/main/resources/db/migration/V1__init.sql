@@ -1,0 +1,3 @@
+-- B-002: Inicjalizacja schematu bazy danych PostgreSQL.
+-- Prawdziwe tabele są tworzone w kolejnych migracjach (B-003 users, B-010 schools, itd.).
+-- Ta migracja potwierdza, że Flyway jest poprawnie podłączony do bazy.
