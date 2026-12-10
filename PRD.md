@@ -12,7 +12,7 @@ Platforma łączy:
 - zarządzanie dostępnością obiektów,
 - rezerwacje indywidualne i grupowe,
 - obsługę rezerwacji cyklicznych uzgadnianych przez firmę z dyrektorem,
-- kontrolę wejścia i wyjścia za pomocą QR oraz NFC.
+- kontrolę wejścia i wyjścia za pomocą jednorazowego kodu QR pokazywanego przez pracownika (NFC: nierozstrzygnięte).
 
 Wszystkie rezerwacje w zakresie projektu mają cenę **0,00 zł**. System nie obsługuje płatności.
 
@@ -33,7 +33,7 @@ Zarządzanie dostępnością jest rozproszone, a fizyczne udostępnianie obiekt�
 3. Dać MOSiR centralny panel zarządzania placówkami i obiektami.
 4. Umożliwić szkołom samodzielne zarządzanie harmonogramem.
 5. Pozwolić dyrektorowi delegować ograniczone uprawnienia pracownikom.
-6. Zapewnić kontrolowany dostęp do obiektu za pomocą QR/NFC.
+6. Zapewnić kontrolowany dostęp do obiektu za pomocą kodu QR.
 7. Obsłużyć rezerwacje grupowe i rezerwacje cykliczne tworzone przez dyrektora na rzecz firm.
 
 ## 4. Użytkownicy i role
@@ -54,9 +54,8 @@ Zarządzanie dostępnością jest rozproszone, a fizyczne udostępnianie obiekt�
 
 ### 4.3 Pracownik szkoły / operator wejścia
 To celowo bardzo ograniczona rola. Pracownik **nie otrzymuje pełnego panelu zarządzania szkołą**.
-- Otwiera dedykowany ekran skanowania QR.
-- Obsługuje proces odczytu NFC.
-- Weryfikuje uprawnienie do wejścia/wyjścia.
+- Otwiera dedykowany ekran i wyświetla jednorazowy kod QR na wejście lub wyjście.
+- Odczytuje na ekranie decyzję backendu; nie skanuje kodów mieszkańca.
 - Nie zarządza harmonogramem, obiektami, użytkownikami ani rezerwacjami.
 - Nie ma dostępu do raportów ani ustawień placówki.
 
@@ -64,7 +63,7 @@ To celowo bardzo ograniczona rola. Pracownik **nie otrzymuje pełnego panelu zar
 - Wyszukuje obiekty na mapie i liście.
 - Sprawdza dostępność.
 - Tworzy rezerwacje indywidualne lub grupowe.
-- Otrzymuje QR i/lub korzysta z NFC.
+- Skanuje w swojej aplikacji kod QR pracownika, aby potwierdzić wejście lub wyjście swoją rezerwacją.
 - Zarządza swoimi rezerwacjami.
 
 ### 4.5 Firma
@@ -98,11 +97,11 @@ Firma uzgadnia z dyrektorem stałe terminy korzystania z obiektu. W MVP rezerwac
 - Rezerwacja indywidualna.
 - Rezerwacja grupowa z określeniem liczby uczestników.
 - Lista i szczegóły własnych rezerwacji.
-- Prezentacja kodu QR / informacji o dostępie NFC.
+- Skanowanie kodu QR pracownika i zgłoszenie wejścia/wyjścia z własnym poświadczeniem rezerwacji.
 
 ### 5.4 Kontrola dostępu
-- Dedykowany ekran operatora do skanowania QR.
-- Obsługa procesu NFC.
+- Dedykowany ekran operatora wyświetlający jednorazowy kod QR ważny 60 sekund i wynik weryfikacji.
+- NFC: sposób działania nierozstrzygnięty; nie jest częścią tego przepływu.
 - Weryfikacja uprawnienia przez backend.
 - Rozróżnienie wejścia i wyjścia.
 - W MVP fizyczny zamek/czytnik może być symulowany; interfejs i przepływ powinny odpowiadać docelowemu procesowi.
@@ -142,11 +141,14 @@ Firma uzgadnia z dyrektorem stałe terminy korzystania z obiektu. W MVP rezerwac
 
 ### 6.4 Uprawnienia
 - Dyrektor może nadawać i odbierać uprawnienia pracownikom.
-- Pracownik ma wyłącznie dostęp do ekranu skanowania QR i procesu NFC.
+- Pracownik ma wyłącznie dostęp do ekranu z kodem QR i wynikiem weryfikacji.
 - Pracownik nie może sam sobie rozszerzyć uprawnień.
 - Uprawnienia pracownika są ograniczone do konkretnej placówki/obiektu.
 
-### 6.5 QR/NFC
+### 6.5 Kontrola dostępu (QR)
+- Pracownik wyświetla kod QR (challenge): losowy, jednorazowy, ważny 60 sekund, powiązany z obiektem i kierunkiem (wejście/wyjście).
+- Mieszkaniec skanuje go i wysyła do backendu razem z własnym poświadczeniem rezerwacji; decyzję podejmuje backend.
+- Krótkotrwały stan challenge nie jest historią wejść i jest usuwany po wygaśnięciu.
 - Token dostępu jest losowy, trudny do odgadnięcia i weryfikowany po stronie backendu.
 - Token jest powiązany z konkretną rezerwacją i uprawnionym uczestnikiem lub organizatorem.
 - Token ma ograniczone okno czasowe.
@@ -177,15 +179,15 @@ Firma uzgadnia z dyrektorem stałe terminy korzystania z obiektu. W MVP rezerwac
 7. Użytkownik może utworzyć rezerwację grupową i podać liczbę uczestników.
 8. Dyrektor może utworzyć cykliczne terminy dla firmy; system wykrywa kolizje.
 9. Dyrektor może nadać pracownikowi rolę operatora wejścia.
-10. Operator widzi wyłącznie ekran skanowania QR/NFC.
-11. Backend przyznaje lub odrzuca dostęp na podstawie rezerwacji, czasu i tokenu.
+10. Operator widzi wyłącznie ekran z kodem QR i wynikiem weryfikacji.
+11. Backend przyznaje lub odrzuca dostęp na podstawie challenge, rezerwacji, czasu i tokenu.
 12. Nie istnieje tabela `access_logs` w schemacie MVP.
 
 ## 9. Otwarte kwestie do potwierdzenia
 
 - Czy okno rezerwacji ma zaczynać się od 14:00 dla wszystkich obiektów, czy jest konfigurowalne per obiekt?
-- Jak szerokie jest okno czasowe ważności QR/NFC przed i po rezerwacji?
+- Jak szerokie jest okno czasowe ważności poświadczenia rezerwacji przed i po rezerwacji?
 - Czy jeden kod grupowy wystarczy, czy każdy uczestnik musi mieć osobny kod? Rekomendacja: osobne tokeny uczestników, ale można uprościć demo.
 - Czy rezerwacje firmowe wymagają danych kontaktowych firmy i osoby odpowiedzialnej?
-- Jak dokładnie ma działać NFC na docelowym sprzęcie? Sam telefon i aplikacja nie zastąpią automatycznie czytnika/kontrolera przy wejściu.
+- Czy i jak NFC ma wejść do przepływu z kodem pracownika, i jak ma działać na docelowym sprzęcie? Sam telefon i aplikacja nie zastąpią automatycznie czytnika/kontrolera przy wejściu.
 - Czy organizatorzy hackathonu wymagają 15-minutowej blokady tymczasowej? Przy cenie 0,00 zł nie ma płatności, więc należy potwierdzić, czy wymóg nadal ma zastosowanie.

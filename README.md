@@ -23,8 +23,8 @@ Platforma do udostępniania mieszkańcom szkolnych obiektów sportowych poza god
 - Dostępność ma dwa statusy: `AVAILABLE` i `UNAVAILABLE`.
 - Krok kalendarza: 30 minut.
 - Minimalna rezerwacja: 1 godzina.
-- Dostęp: QR i NFC.
-- Pracownik szkoły ma wyłącznie ekran skanowania QR i obsługę procesu NFC.
+- Dostęp: jednorazowy QR pracownika skanowany przez mieszkańca (NFC nierozstrzygnięte).
+- Pracownik szkoły ma wyłącznie ekran z kodem QR i wynikiem weryfikacji.
 - Rezerwacje firmowe cykliczne tworzy dyrektor po uzgodnieniu z firmą.
 - Statystyki MOSiR są nice-to-have.
 - Nie tworzymy tabeli `access_logs`.

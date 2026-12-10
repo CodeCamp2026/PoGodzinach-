@@ -1,30 +1,22 @@
-// Kształty z ARCHITECTURE.md §8.7 (POST /api/v1/access/verify).
-export type AccessMethod = 'QR' | 'NFC';
+// Kształty z ARCHITECTURE.md §8.7 (QR challenge).
+export type Direction = 'ENTRY' | 'EXIT';
 
-export type VerifyRequest = {
-  credential: string;
-  method: AccessMethod;
+export type CreateChallengeRequest = {
   facilityId: string;
+  direction: Direction;
 };
 
-export type AccessGranted = {
-  granted: true;
-  result: 'ACCESS_GRANTED';
-  reservationId: string;
-  facilityName: string;
-  validUntil: string;
+export type Challenge = {
+  challengeId: string;
+  code: string;
+  expiresAt: string;
 };
 
-export type AccessDenied = {
-  granted: false;
-  result: 'ACCESS_DENIED';
-  reason: string;
-};
+export type ChallengeStatus = 'PENDING' | 'GRANTED' | 'DENIED' | 'EXPIRED';
 
-export type VerificationOutcome =
-  | { kind: 'granted'; response: AccessGranted }
-  | { kind: 'denied'; response: AccessDenied }
-  | { kind: 'failed'; cause: 'network' | 'auth' | 'server' };
+export type FailureCause = 'network' | 'auth' | 'server';
+
+export type ApiResult<T> = { ok: true; value: T } | { ok: false; cause: FailureCause };
 
 /**
  * Klient HTTP wspólnej aplikacji: dokleja adres API i sesję zalogowanego

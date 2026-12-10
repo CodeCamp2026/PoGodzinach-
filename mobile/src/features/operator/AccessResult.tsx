@@ -1,21 +1,16 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import { describeOutcome } from './messages';
-import type { VerificationOutcome } from './types';
+import { describeResult, type ResultState } from './messages';
 
 const COLORS = { granted: '#15803d', denied: '#b91c1c', failed: '#a16207' };
 
-export function AccessResult({ outcome }: { outcome: VerificationOutcome }) {
-  const { title, details } = describeOutcome(outcome);
+export function AccessResult({ state }: { state: ResultState }) {
+  const { kind, title, detail } = describeResult(state);
 
   return (
-    <View accessibilityLiveRegion="assertive" style={[styles.box, { backgroundColor: COLORS[outcome.kind] }]}>
+    <View accessibilityLiveRegion="assertive" style={[styles.box, { backgroundColor: COLORS[kind] }]}>
       <Text style={styles.title}>{title}</Text>
-      {details.map((line) => (
-        <Text key={line} style={styles.detail}>
-          {line}
-        </Text>
-      ))}
+      {detail && <Text style={styles.detail}>{detail}</Text>}
     </View>
   );
 }

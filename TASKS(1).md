@@ -9,10 +9,10 @@ Pracujemy równolegle w czterech obszarach. Backend Core oraz Reservations & Acc
 
 | Osoba | Narzędzie | Obszar | Odpowiedzialność |
 |---|---|---|---|
-| Osoba 1 | Claude Code | Cały Backend | Fundament backendu, PostgreSQL, migracje, logowanie, role, placówki, obiekty, operatorzy, dostępność, rezerwacje, firmy, tokeny QR/NFC i wspólna weryfikacja dostępu |
+| Osoba 1 | Claude Code | Cały Backend | Fundament backendu, PostgreSQL, migracje, logowanie, role, placówki, obiekty, operatorzy, dostępność, rezerwacje, firmy, tokeny dostępu, QR challenge i weryfikacja dostępu |
 | Osoba 2 | Claude Code | Panel Web | Panel MOSiR, panel dyrektora, kalendarz, rezerwacje, zarządzanie operatorami, ekran operatora |
-| Osoba 3 | Claude Code | QA, integracja i demo | Testy integracyjne i E2E, integracja web/mobile z API, dane demonstracyjne, konfiguracja uruchomienia, test całego scenariusza QR/NFC i przygotowanie stabilnej wersji demo |
-| Osoba 4 | OpenCode | Aplikacja Mobilna | React Native/Expo, mapa, lista i szczegóły obiektów, dostępność, rezerwacje, QR i proces NFC po stronie użytkownika |
+| Osoba 3 | Claude Code | QA, integracja i demo | Testy integracyjne i E2E, integracja web/mobile z API, dane demonstracyjne, konfiguracja uruchomienia, test całego scenariusza QR i przygotowanie stabilnej wersji demo |
+| Osoba 4 | OpenCode | Aplikacja Mobilna | React Native/Expo, mapa, lista i szczegóły obiektów, dostępność, rezerwacje, skan QR pracownika po stronie użytkownika (NFC nierozstrzygnięte) |
 ### Przypisanie zadań z listy
 
 - **Osoba 1 — cały Backend:** B-001–B-056. Odpowiada za wszystkie moduły backendowe i utrzymuje spójność modeli, migracji, autoryzacji oraz kontraktów API. Przed implementacją uzgadnia z Osobami 2 i 4 kontrakty potrzebne frontendom.
@@ -25,8 +25,8 @@ Pracujemy równolegle w czterech obszarach. Backend Core oraz Reservations & Acc
 1. Osoba 1 ustala strukturę backendu, konfigurację bazy, autoryzację i kontrakty API. Następnie implementuje moduły placówek, dostępności, rezerwacji i dostępu.
 2. Osoba 2 i Osoba 4 mogą od początku budować interfejsy na danych mockowanych, zgodnie z `ARCHITECTURE.md`. Po udostępnieniu endpointów podpinają prawdziwe API.
 3. Osoba 3 przygotowuje plan testów, dane demonstracyjne i środowisko integracyjne. Weryfikuje kontrakty API oraz zgłasza błędy właścicielom odpowiednich modułów — nie przejmuje implementacji funkcji backendu ani ekranów.
-4. Osoba 2 odpowiada za ekran operatora. Osoba 4 odpowiada za prezentowanie poświadczenia użytkownika. Osoba 1 odpowiada za wspólną weryfikację backendową.
-5. Integracja końcowa: logowanie i pobieranie obiektów, następnie dostępność i rezerwacje, na końcu QR/NFC oraz scenariusze end-to-end.
+4. Osoba 2 odpowiada za ekran operatora. Osoba 4 odpowiada za skan kodu pracownika i check-in użytkownika. Osoba 1 odpowiada za wspólną weryfikację backendową.
+5. Integracja końcowa: logowanie i pobieranie obiektów, następnie dostępność i rezerwacje, na końcu kontrola dostępu QR oraz scenariusze end-to-end.
 ### Zasady współpracy i ograniczania konfliktów
 
 - Każda osoba pracuje na osobnym branchu, np. `feat/backend`, `feat/web-dashboard`, `feat/qa-integration-demo`, `feat/mobile-app`.
@@ -39,11 +39,11 @@ Pracujemy równolegle w czterech obszarach. Backend Core oraz Reservations & Acc
 
 ### Granice odpowiedzialności — ważne
 
-- Osoba 1 odpowiada za całą logikę backendową, w tym rezerwacje i weryfikację QR/NFC. Nie buduje ekranów web ani mobilnych.
+- Osoba 1 odpowiada za całą logikę backendową, w tym rezerwacje i weryfikację dostępu. Nie buduje ekranów web ani mobilnych.
 - Osoba 2 nie implementuje logiki przyznawania dostępu — ekran operatora wyświetla wyłącznie wynik zwrócony przez backend.
 - Osoba 3 przygotowuje i wykonuje testy oraz integrację; nie przejmuje na stałe implementacji funkcji należących do backendu lub frontendów.
 - Osoba 4 nie decyduje, czy użytkownik może wejść — aplikacja prezentuje kod/poświadczenie, a decyzję podejmuje backend.
-- Weryfikacja QR i NFC korzysta z jednego endpointu i tej samej logiki backendowej. Różni się tylko sposób odczytu credential przez operatora.
+- Mieszkaniec skanuje jednorazowy QR pracownika (ARCHITECTURE.md §8.7); operator nie odczytuje poświadczeń. NFC jest nierozstrzygnięte.
 
 ---
 
@@ -54,7 +54,7 @@ Pracujemy równolegle w czterech obszarach. Backend Core oraz Reservations & Acc
 | T-001 | Potwierdzić strukturę repozytorium i istniejący stack | P0 | Wszyscy | TODO |
 | T-002 | Uzgodnić format logowania i JWT/sesji | P0 | Wszyscy | TODO |
 | T-003 | Potwierdzić, czy godzina startu kalendarza 14:00 jest globalna czy konfigurowalna | P1 | Wszyscy | TODO |
-| T-004 | Potwierdzić okno ważności QR/NFC i bufor przed/po rezerwacji | P1 | Wszyscy | TODO |
+| T-004 | Potwierdzić okno ważności poświadczenia rezerwacji i bufor przed/po | P1 | Wszyscy | TODO |
 | T-005 | Potwierdzić zachowanie przy wymogu 15-minutowej blokady z wyzwania | P0 | Wszyscy | TODO |
 
 ## 2. Backend — fundament
@@ -116,17 +116,19 @@ Pracujemy równolegle w czterech obszarach. Backend Core oraz Reservations & Acc
 | B-044 | Zapis wystąpień jako osobnych rezerwacji | P1 | Osoba 1 | TODO |
 | B-045 | Anulowanie serii lub przyszłych wystąpień | P2 | Osoba 1 | TODO |
 
-## 7. QR/NFC
+## 7. Kontrola dostępu
 
 | ID | Zadanie | Priorytet | Właściciel | Status |
 |---|---|---|---|---|
 | B-050 | Model `access_tokens` | P0 | Osoba 1 | TODO |
 | B-051 | Generowanie losowego tokenu dostępu | P0 | Osoba 1 | TODO |
-| B-052 | Weryfikacja tokenu, rezerwacji, czasu i obiektu | P0 | Osoba 1 | TODO |
+| B-052 | Weryfikacja check-inu: challenge, token, rezerwacja, czas i obiekt | P0 | Osoba 1 | TODO |
 | B-053 | Unieważnianie tokenu po anulowaniu rezerwacji | P0 | Osoba 1 | TODO |
 | B-054 | Endpoint wejścia i wyjścia | P1 | Osoba 1 | TODO |
 | B-055 | Testy tokenu wygasłego, unieważnionego i niepasującego do obiektu | P0 | Osoba 1 | TODO |
 | B-056 | Nie tworzyć tabeli `access_logs` | P0 | Osoba 1 | DONE — decyzja |
+| B-057 | QR challenge: tworzenie, status, 60 s, jednorazowość, hash-only, usuwanie po wygaśnięciu | P0 | Osoba 1 | TODO |
+| B-058 | `POST /access/check-in` i testy wygasłego, użytego i cudzego poświadczenia | P0 | Osoba 1 | TODO |
 
 ## 8. Aplikacja mobilna
 
@@ -140,8 +142,9 @@ Pracujemy równolegle w czterech obszarach. Backend Core oraz Reservations & Acc
 | M-006 | Formularz rezerwacji indywidualnej | P0 | Osoba 4 | TODO |
 | M-007 | Formularz rezerwacji grupowej | P1 | Osoba 4 | TODO |
 | M-008 | Lista rezerwacji | P1 | Osoba 4 | TODO |
-| M-009 | Prezentacja kodu QR | P0 | Osoba 4 | TODO |
-| M-010 | Integracja/ekran procesu NFC | P1 | Osoba 4 | TODO |
+| M-009 | Skan QR pracownika i check-in własnym poświadczeniem | P0 | Osoba 4 | TODO |
+| M-010 | NFC — nierozstrzygnięte, nie implementować bez decyzji | P1 | Osoba 4 | TODO |
+| M-011 | Ekran operatora: QR challenge, odliczanie i wynik (moduł gotowy, czeka na M-001/M-002) | P0 | Osoba 3 | TODO |
 
 ## 9. Panel webowy
 
@@ -155,7 +158,7 @@ Pracujemy równolegle w czterech obszarach. Backend Core oraz Reservations & Acc
 | W-006 | Panel szkoły — rezerwacje | P1 | Osoba 2 | TODO |
 | W-007 | Zarządzanie operatorami wejścia | P1 | Osoba 2 | TODO |
 | W-008 | Formularz rezerwacji cyklicznej firmy | P1 | Osoba 2 | TODO |
-| W-009 | Dedykowany ekran operatora QR/NFC | P0 | Osoba 2 | TODO |
+| W-009 | Webowy ekran operatora z QR challenge (potwierdzić, czy potrzebny obok M-011) | P0 | Osoba 2 | TODO |
 
 ## 10. QA, integracja i przygotowanie demo
 
@@ -166,8 +169,8 @@ Pracujemy równolegle w czterech obszarach. Backend Core oraz Reservations & Acc
 | Q-003 | Przygotować wspólną instrukcję uruchomienia środowiska developerskiego i demonstracyjnego | P1 | Osoba 3 | TODO |
 | Q-004 | Zweryfikować integrację panelu web z API na podstawie kontraktów z ARCHITECTURE.md | P0 | Osoba 3 | TODO |
 | Q-005 | Zweryfikować integrację aplikacji mobilnej z API na podstawie kontraktów z ARCHITECTURE.md | P0 | Osoba 3 | TODO |
-| Q-006 | Przygotować i wykonać test E2E: logowanie → wybór obiektu → rezerwacja → wygenerowanie QR → skan operatora → decyzja backendu | P0 | Osoba 3 | TODO |
-| Q-007 | Przygotować i wykonać test E2E ścieżki NFC, z uwzględnieniem dostępności sprzętu lub trybu demonstracyjnego | P1 | Osoba 3 | TODO |
+| Q-006 | Przygotować i wykonać test E2E: logowanie → rezerwacja → QR pracownika → skan mieszkańca → decyzja backendu na obu ekranach | P0 | Osoba 3 | TODO |
+| Q-007 | Test E2E NFC — wstrzymany do decyzji o NFC | P1 | Osoba 3 | TODO |
 | Q-008 | Przeprowadzić test regresji najważniejszych przepływów i przygotować stabilną wersję do prezentacji hackathonowej | P0 | Osoba 3 | TODO |
 
 ## 11. Nice-to-have / poza MVP
