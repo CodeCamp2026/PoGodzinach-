@@ -1,6 +1,7 @@
 export { Badge } from './Badge';
 export { Button } from './Button';
 export { Chip } from './Chip';
+export { FacilityIcon, facilityIconKind, type FacilityIconKind } from './FacilityIcon';
 export { EmptyState } from './EmptyState';
 export { ErrorMessage, errorMessage } from './ErrorMessage';
 export { AccentBar, Header } from './Header';
