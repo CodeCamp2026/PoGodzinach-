@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Uruchamia całe środowisko developerskie: PostgreSQL, backend oraz web/mobile (jeśli są zainicjalizowane).
+# Uruchamia całe środowisko developerskie: PostgreSQL, Swagger UI, backend oraz web/mobile (jeśli są zainicjalizowane).
 # Użycie: ./start.sh [--docker|--gradle]
 set -euo pipefail
 
@@ -29,8 +29,8 @@ Opcje:
 Bez opcji: jeśli Java jest dostępna, backend startuje przez Gradle,
 w przeciwnym razie automatycznie w Dockerze.
 
-Zatrzymanie: Ctrl+C. PostgreSQL zostaje uruchomiony w tle;
-zatrzymasz go przez: docker compose down
+Zatrzymanie: Ctrl+C. PostgreSQL i Swagger UI zostają uruchomione w tle;
+zatrzymasz je przez: docker compose down
 EOF
 }
 
@@ -82,6 +82,10 @@ if [[ "$db_ready" -ne 1 ]]; then
   fail "PostgreSQL nie wystartował w 60 s. Sprawdź: docker compose logs $DB_SERVICE"
 fi
 
+# --- Swagger UI ---
+log "Uruchamiam Swagger UI (docker compose)..."
+docker compose up -d swagger-ui
+
 # --- Web / mobile (uruchamiane, gdy projekt Node istnieje) ---
 start_node_app() {
   local dir="$1"
@@ -115,6 +119,7 @@ start_node_app "mobile" "aplikacja mobilna"
 # --- Backend ---
 log "Backend: $BACKEND_URL (tryb: $BACKEND_MODE)"
 log "Health check: $BACKEND_URL/health"
+log "Swagger UI: http://localhost:8083"
 log "PostgreSQL: localhost:5432 (baza: $DB_NAME, użytkownik: $DB_USER)"
 
 if [[ "$BACKEND_MODE" == "docker" ]]; then
