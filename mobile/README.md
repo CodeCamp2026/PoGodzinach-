@@ -7,8 +7,8 @@ Aplikacja używa bibliotek natywnych (MapLibre, kamera, NFC, HCE), więc **nie d
 ## Wymagania
 
 - Node.js 20+ i npm
-- Telefon z Androidem (NFC/HCE wymagają fizycznego urządzenia) albo emulator
-- Do budowania lokalnego: Android Studio (SDK + JDK 17), do budowania w chmurze: konto Expo (EAS)
+- Telefon z Androidem (NFC/HCE wymagają fizycznego urządzenia)
+- Konto Expo (build w chmurze EAS) — Android Studio nie jest potrzebne
 
 ## Instalacja
 
@@ -26,32 +26,45 @@ EXPO_PUBLIC_API_URL=http://192.168.1.23:8080
 
 `EXPO_PUBLIC_USE_MOCKS=true` (tymczasowe, do pracy bez backendu) — klient API bierze odpowiedzi z `src/mocks/` zamiast z serwera. Logowanie dowolnym hasłem; e-mail z „operator” → operator, z „dyrektor”/„admin” → komunikat o panelu web, reszta → mieszkaniec. Przy prawdziwym backendzie: `false`.
 
-Po zmianie `.env` zrestartuj `npx expo start`.
-
-## Dev build na Androida (raz, i ponownie tylko po zmianie bibliotek natywnych / `app.json`)
-
-Wariant A — lokalnie (telefon przez USB z włączonym debugowaniem USB albo uruchomiony emulator):
+## Skrót
 
 ```bash
-npx expo run:android
+npx eas-cli@latest build --profile development --platform android   # raz: APK z dev clientem
+# zainstaluj APK z linku na telefonie
+npx expo start --dev-client                                         # codziennie: serwer JS
+# w aplikacji na telefonie zeskanuj QR z terminala
 ```
 
-Wariant B — w chmurze EAS (bez Android Studio):
+## Dev build na Androida przez EAS (bez Android Studio)
 
-```bash
-npx eas-cli@latest login
-npx eas-cli@latest build --profile development --platform android
-```
+Build robi się raz — ponownie tylko po zmianie bibliotek natywnych, pluginów albo `app.json`. Zmiany w kodzie TS/TSX nie wymagają nowego builda.
 
-Po zakończeniu zainstaluj APK z linku/QR na telefonie.
+1. Załóż darmowe konto na https://expo.dev i zaloguj się w terminalu (w folderze `mobile/`):
+   ```bash
+   npx eas-cli@latest login
+   ```
+2. Zbuduj APK z dev clientem (profil `development` z `eas.json`):
+   ```bash
+   npx eas-cli@latest build --profile development --platform android
+   ```
+   - Przy pierwszym buildzie EAS zapyta o utworzenie projektu (odpowiedz „Y”) i dopisze `extra.eas.projectId` do `app.json` — zacommituj tę zmianę.
+   - Zapyta też o keystore Androida — wybierz wygenerowanie nowego.
+   - Build trwa ok. 10–20 min w chmurze; EAS buduje tylko pliki śledzone przez git (`.env` nie jest potrzebny do builda).
+3. Po zakończeniu otwórz na telefonie link/QR z terminala (albo z https://expo.dev → Builds), pobierz APK i zainstaluj (zezwól na instalację z nieznanych źródeł).
 
-## Uruchomienie (codziennie)
+Alternatywa z Android Studio: `npx expo run:android` (telefon przez USB z debugowaniem USB).
 
-```bash
-npx expo start --dev-client
-```
+## Uruchomienie z dev clientem (codziennie)
 
-Otwórz zainstalowaną aplikację „Sport po dzwonku” na telefonie i połącz się z serwerem (QR z terminala). Telefon i laptop muszą być w tej samej sieci.
+1. Laptop i telefon w tej samej sieci Wi-Fi. W `mobile/.env` ustaw `EXPO_PUBLIC_API_URL` (IP laptopa) i ewentualnie `EXPO_PUBLIC_USE_MOCKS`.
+2. Na laptopie:
+   ```bash
+   npx expo start --dev-client
+   ```
+3. Na telefonie otwórz zainstalowaną aplikację „Sport po dzwonku” i zeskanuj QR z terminala albo wybierz serwer z listy.
+   Jeśli telefon nie widzi serwera (sieć szkolna/hackathonowa blokuje ruch między urządzeniami): `npx expo start --dev-client --tunnel`.
+
+Po zmianie `.env` zrestartuj `npx expo start` (z opcją `-c`, żeby wyczyścić cache).
 
 ## Sprawdzanie kodu
 
