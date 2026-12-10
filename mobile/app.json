@@ -1,0 +1,59 @@
+{
+  "expo": {
+    "name": "Sport po dzwonku",
+    "slug": "sport-po-dzwonku",
+    "scheme": "sportpodzwonku",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "pl.pogodzinach.mobile"
+    },
+    "android": {
+      "package": "pl.pogodzinach.mobile",
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "permissions": [
+        "android.permission.NFC"
+      ],
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-dev-client",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Aplikacja potrzebuje aparatu do skanowania kodów QR przy wejściu na obiekt.",
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Aplikacja używa lokalizacji, aby pokazać obiekty sportowe w pobliżu."
+        }
+      ],
+      "@maplibre/maplibre-react-native",
+      [
+        "react-native-nfc-manager",
+        {
+          "nfcPermission": "Aplikacja używa NFC do przekazania kodu wejścia na obiekt."
+        }
+      ],
+      "./plugins/withHce",
+      "./plugins/withCleartextTraffic",
+      "expo-font"
+    ]
+  }
+}
