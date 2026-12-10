@@ -15,11 +15,36 @@ class ReservationRepository(private val dataSource: DataSource) {
     fun create(reservation: Reservation): Reservation {
         val conn = dataSource.connection
         try {
-            ensureAvailable(conn, reservation.facilityId, reservation.startsAt, reservation.endsAt)
-            ensureNoConflict(conn, reservation.facilityId, reservation.startsAt, reservation.endsAt)
-            return insert(conn, reservation)
+            conn.autoCommit = false
+            try {
+                lockFacility(conn, reservation.facilityId)
+                ensureAvailable(conn, reservation.facilityId, reservation.startsAt, reservation.endsAt)
+                ensureNoConflict(conn, reservation.facilityId, reservation.startsAt, reservation.endsAt)
+                val saved = insert(conn, reservation)
+                conn.commit()
+                return saved
+            } catch (e: Exception) {
+                conn.rollback()
+                throw e
+            } finally {
+                conn.autoCommit = true
+            }
         } finally {
             conn.close()
+        }
+    }
+
+    /**
+     * B-035: blokada doradcza PostgreSQL trzymana do końca transakcji. Serializuje
+     * równoległe próby rezerwacji tego samego obiektu, dzięki czemu sprawdzenie
+     * dostępności/kolizji i INSERT są jedną atomową operacją odporną na wyścig.
+     * Dwa różne obiekty mogą być rezerwowane równolegle.
+     */
+    private fun lockFacility(conn: Connection, facilityId: UUID) {
+        val lockKey = facilityId.mostSignificantBits xor facilityId.leastSignificantBits
+        conn.prepareStatement("SELECT pg_advisory_xact_lock(?)").use { ps ->
+            ps.setLong(1, lockKey)
+            ps.execute()
         }
     }
 
