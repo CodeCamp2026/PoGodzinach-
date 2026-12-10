@@ -1,0 +1,100 @@
+package pl.pogodzinach.reservations
+
+import java.sql.Connection
+import java.sql.PreparedStatement
+import java.sql.ResultSet
+import java.sql.Types
+import java.time.OffsetDateTime
+import java.time.ZoneOffset
+import java.util.UUID
+import javax.sql.DataSource
+
+class ReservationRepository(private val dataSource: DataSource) {
+
+    fun create(reservation: Reservation): Reservation {
+        val conn = dataSource.connection
+        try {
+            return insert(conn, reservation)
+        } finally {
+            conn.close()
+        }
+    }
+
+    fun findById(id: UUID): Reservation? {
+        val conn = dataSource.connection
+        try {
+            val ps = conn.prepareStatement("SELECT $COLUMNS FROM reservations WHERE id = ?")
+            ps.setObject(1, id)
+            val rs = ps.executeQuery()
+            return if (rs.next()) mapRow(rs) else null
+        } finally {
+            conn.close()
+        }
+    }
+
+    fun findByUserId(userId: UUID): List<Reservation> {
+        val conn = dataSource.connection
+        try {
+            val ps = conn.prepareStatement(
+                "SELECT $COLUMNS FROM reservations WHERE user_id = ? ORDER BY starts_at DESC"
+            )
+            ps.setObject(1, userId)
+            val rs = ps.executeQuery()
+            val result = mutableListOf<Reservation>()
+            while (rs.next()) result += mapRow(rs)
+            return result
+        } finally {
+            conn.close()
+        }
+    }
+
+    private fun insert(conn: Connection, reservation: Reservation): Reservation {
+        val ps = conn.prepareStatement(
+            "INSERT INTO reservations " +
+                "(facility_id, user_id, company_id, series_id, type, starts_at, ends_at, " +
+                "participants_count, price, status, created_by) " +
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING $COLUMNS"
+        )
+        ps.setUuid(1, reservation.facilityId)
+        ps.setUuid(2, reservation.userId)
+        ps.setUuid(3, reservation.companyId)
+        ps.setUuid(4, reservation.seriesId)
+        ps.setString(5, reservation.type.name)
+        ps.setObject(6, OffsetDateTime.ofInstant(reservation.startsAt, ZoneOffset.UTC))
+        ps.setObject(7, OffsetDateTime.ofInstant(reservation.endsAt, ZoneOffset.UTC))
+        ps.setInt(8, reservation.participantsCount)
+        ps.setBigDecimal(9, reservation.price)
+        ps.setString(10, reservation.status.name)
+        ps.setUuid(11, reservation.createdBy)
+        val rs = ps.executeQuery()
+        if (rs.next()) return mapRow(rs)
+        throw IllegalStateException("Nie udało się utworzyć rezerwacji")
+    }
+
+    private fun PreparedStatement.setUuid(index: Int, value: UUID?) {
+        if (value == null) setNull(index, Types.OTHER) else setObject(index, value)
+    }
+
+    private fun mapRow(rs: ResultSet): Reservation = Reservation(
+        id = rs.getObject("id", UUID::class.java),
+        facilityId = rs.getObject("facility_id", UUID::class.java),
+        userId = rs.getObject("user_id", UUID::class.java),
+        companyId = rs.getObject("company_id", UUID::class.java),
+        seriesId = rs.getObject("series_id", UUID::class.java),
+        type = ReservationType.valueOf(rs.getString("type")),
+        startsAt = rs.getTimestamp("starts_at").toInstant(),
+        endsAt = rs.getTimestamp("ends_at").toInstant(),
+        participantsCount = rs.getInt("participants_count"),
+        price = rs.getBigDecimal("price"),
+        status = ReservationStatus.valueOf(rs.getString("status")),
+        createdBy = rs.getObject("created_by", UUID::class.java),
+        createdAt = rs.getTimestamp("created_at")?.toInstant(),
+        updatedAt = rs.getTimestamp("updated_at")?.toInstant()
+    )
+
+    private companion object {
+        const val COLUMNS =
+            "id, facility_id, user_id, company_id, series_id, type, starts_at, ends_at, " +
+                "participants_count, price, status, created_by, created_at, updated_at"
+    }
+}
