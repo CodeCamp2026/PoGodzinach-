@@ -11,7 +11,7 @@
 - Aplikacja mobilna dla mieszkańców.
 - Panel webowy dla MOSiR i szkół.
 - Dedykowany, uproszczony ekran operatora wejścia.
-- Moduł kontroli dostępu QR/NFC.
+- Moduł kontroli dostępu (QR challenge; NFC nierozstrzygnięte).
 - Bez mikroserwisów na etapie MVP.
 - Bez integracji płatności.
 - Bez tabeli `access_logs`.
@@ -21,13 +21,13 @@
 
 | Warstwa | Technologia | Uwagi |
 |---|---|---|
-| Aplikacja mobilna | React Native, Expo, TypeScript | Mieszkańcy; mapa, rezerwacje, QR |
+| Aplikacja mobilna | React Native, Expo, TypeScript | Mieszkańcy (mapa, rezerwacje, skan QR) i ekran operatora |
 | Panel web | TypeScript + framework do potwierdzenia | MOSiR i szkoły |
 | Backend | Kotlin/JVM | REST API i reguły biznesowe |
 | Baza danych | PostgreSQL | Dane transakcyjne |
 | Mapa | OpenFreeMap / kompatybilny renderer | Bez przechowywania kafelków w bazie |
-| QR | Biblioteka generująca i skanująca QR | Token weryfikowany przez backend |
-| NFC | Integracja z urządzeniem/czytnikiem do ustalenia | W demo możliwa symulacja procesu |
+| QR | Generowanie (operator) i skanowanie (mieszkaniec) | Challenge i token weryfikowane przez backend |
+| NFC | Nierozstrzygnięte | Poza przepływem QR challenge |
 
 ## 3. Moduły backendu
 
@@ -38,7 +38,7 @@
 5. **Availability** — ręcznie ustawiane przedziały dostępności/niedostępności.
 6. **Reservations** — rezerwacje indywidualne i grupowe.
 7. **Reservation Series** — cykliczne rezerwacje firmowe.
-8. **Access** — wydawanie i weryfikacja uprawnień QR/NFC.
+8. **Access** — poświadczenia rezerwacji, QR challenge i weryfikacja.
 9. **Admin** — operacje MOSiR; statystyki poza MVP.
 
 ## 4. Role i autoryzacja
@@ -61,13 +61,14 @@ Firma nie musi mieć konta w MVP. Dane firmy są przechowywane przy rezerwacji/s
 | Zarządzanie pracownikami | Tak | W obrębie szkoły | Nie | Nie |
 | Tworzenie rezerwacji dla siebie | Opcjonalnie | Tak | Nie | Tak |
 | Tworzenie serii firmowej | Tak | Tak | Nie | Nie |
-| Obsługa skanera QR/NFC | Tak | Tak | Tak | Nie |
+| Wyświetlanie QR challenge i wyniku | Tak | Tak | Tak | Nie |
+| Check-in po zeskanowaniu QR | Nie | Nie | Nie | Tak |
 | Podgląd własnych rezerwacji | Tak | Tak | Nie | Tak |
 | Raporty/statystyki | Tak | Opcjonalnie | Nie | Nie |
 
 \* Uprawnienia dyrektora do edycji danych obiektu powinny być ograniczone do placówki. MOSiR zachowuje uprawnienia nadrzędne.
 
-Operator ma dostęp wyłącznie do widoku skanowania QR i obsługi czytnika NFC. Odczytuje dane przekazane przez użytkownika i przesyła je do backendu; nie podejmuje samodzielnie decyzji o przyznaniu dostępu. Nie jest to ogólna rola pracownika z dostępem do dashboardu.
+Operator ma dostęp wyłącznie do widoku z kodem QR i wynikiem weryfikacji. Nie otrzymuje poświadczeń mieszkańca i nie podejmuje samodzielnie decyzji o przyznaniu dostępu. Nie jest to ogólna rola pracownika z dostępem do dashboardu.
 
 ## 5. Model danych
 
@@ -106,7 +107,7 @@ Token aktywacyjny jest jednorazowy. Po aktywacji hash tokenu i data wygaśnięci
 - `created_at`
 - UNIQUE (`school_id`, `user_id`)
 
-W MVP operator ma stały, ograniczony zestaw uprawnień: skanowanie QR i obsługa NFC. Nie budujemy konfigurowalnego systemu wielu permissionów.
+W MVP operator ma stały, ograniczony zestaw uprawnień: tworzenie QR challenge i odczyt jego statusu. Nie budujemy konfigurowalnego systemu wielu permissionów.
 
 ### 5.4 `facilities`
 - `id` UUID PK
@@ -201,7 +202,18 @@ W MVP można zapisać liczbę uczestników bez tworzenia kont dla wszystkich. Ta
 - `revoked_at` TIMESTAMPTZ NULL
 - `created_at`
 
-Token/credential surowy zwracamy tylko podczas wydania i nie zapisujemy go w bazie. Ten sam rodzaj poświadczenia dostępu może zostać przekazany backendowi dwiema drogami: jako zawartość kodu QR albo przez odczyt NFC. QR i NFC są metodami przekazania danych, a nie odrębnymi mechanizmami autoryzacji. Backend w obu przypadkach wykonuje tę samą weryfikację na podstawie bezpiecznie przechowywanego tokenu (np. jego hasha).
+Token/credential surowy zwracamy tylko podczas wydania i nie zapisujemy go w bazie. Aplikacja mieszkańca wysyła je w check-inie (8.7); backend weryfikuje je na podstawie bezpiecznie przechowywanego tokenu (np. jego hasha).
+
+### 5.11 `access_challenges` (stan krótkotrwały)
+- `id` UUID PK
+- `facility_id` FK → facilities
+- `direction` ENUM: `ENTRY`, `EXIT`
+- `code_hash` UNIQUE NOT NULL
+- `created_by` FK → users (pracownik)
+- `expires_at` TIMESTAMPTZ NOT NULL
+- `status` ENUM: `PENDING`, `GRANTED`, `DENIED` (`EXPIRED` wynika z czasu)
+
+Bez `user_id`, `reservation_id` i innych danych mieszkańca. Retencja: wiersz usuwamy najpóźniej 5 minut po `expires_at`; nie archiwizujemy go i nie raportujemy z niego.
 
 ## 6. Reguły czasu i dostępności
 
@@ -399,57 +411,38 @@ Przykład:
 
 Backend generuje konkretne wystąpienia i najpierw sprawdza wszystkie konflikty. Domyślna polityka: jeśli choć jedno wystąpienie koliduje, nie zapisuj serii automatycznie; zwróć listę konfliktowych dat do decyzji dyrektora.
 
-### 8.7 QR/NFC — dostęp do obiektu
+### 8.7 Kontrola dostępu — QR challenge
 
-**Główna zasada:** backend jest jedynym miejscem odpowiedzialnym za weryfikację dostępu. Operator pełni funkcję pośrednika: odczytuje dane użytkownika za pomocą QR albo NFC, przesyła je do backendu i wyświetla otrzymany wynik. Operator ani aplikacja operatora nie rozstrzygają samodzielnie, czy użytkownik może wejść.
-
-QR i NFC korzystają z tego samego mechanizmu weryfikacji po stronie backendu. Różni się wyłącznie sposób przekazania poświadczenia dostępu.
+**Główna zasada:** backend jest jedynym miejscem odpowiedzialnym za decyzję. Pracownik wyświetla jednorazowy kod, mieszkaniec skanuje go i zgłasza się swoim poświadczeniem rezerwacji, a ekran pracownika tylko odczytuje wynik. NFC jest nierozstrzygnięte i nie należy do tego przepływu.
 
 | Method | Endpoint | Dostęp | Opis |
 |---|---|---|---|
 | POST | `/api/v1/reservations/{reservationId}/access-token` | Właściciel/organizator | Wydanie poświadczenia dostępu do rezerwacji |
 | GET | `/api/v1/access/my-tokens` | USER | Lista uprawnień użytkownika |
-| POST | `/api/v1/access/verify` | SCHOOL_OPERATOR, MOSIR_ADMIN, SCHOOL_DIRECTOR | Wspólna weryfikacja danych odczytanych z QR lub NFC |
+| POST | `/api/v1/access/challenges` | SCHOOL_OPERATOR, SCHOOL_DIRECTOR, MOSIR_ADMIN (w zakresie obiektu) | Utworzenie challenge |
+| GET | `/api/v1/access/challenges/{challengeId}` | Twórca challenge | Status challenge |
+| POST | `/api/v1/access/check-in` | USER | Zgłoszenie wejścia/wyjścia po zeskanowaniu kodu |
 
-#### 1. Weryfikacja QR
-1. Użytkownik pokazuje swój kod QR operatorowi.
-2. Operator skanuje kod QR.
-3. Aplikacja operatora odczytuje poświadczenie zapisane w kodzie i przesyła je do backendu.
-4. Backend sprawdza poprawność poświadczenia, jego ważność, powiązaną rezerwację, obiekt i uprawnienia użytkownika.
-5. Backend odsyła operatorowi wynik weryfikacji.
-6. Operator otrzymuje jednoznaczną informację o zatwierdzeniu albo odrzuceniu dostępu.
+#### Utworzenie challenge
 
-#### 2. Weryfikacja NFC
-1. Użytkownik przykłada telefon do czytnika NFC operatora.
-2. Czytnik/aplikacja operatora odczytuje poświadczenie przekazane przez NFC.
-3. Operator przesyła odczytane dane do backendu.
-4. Backend przeprowadza tę samą weryfikację co w przypadku QR: sprawdza poświadczenie, jego ważność, powiązaną rezerwację, obiekt i uprawnienia użytkownika.
-5. Backend odsyła operatorowi wynik weryfikacji.
-6. Operator otrzymuje jednoznaczną informację o zatwierdzeniu albo odrzuceniu dostępu.
-
-#### Wspólny endpoint weryfikacji
-
-`POST /api/v1/access/verify`
-
-Przykładowe żądanie dla QR:
 ```json
-{
-  "credential": "opaque-random-token",
-  "method": "QR",
-  "facilityId": "UUID"
-}
+{ "facilityId": "UUID", "direction": "ENTRY" }
+```
+`direction`: `ENTRY` albo `EXIT`. Odpowiedź:
+```json
+{ "challengeId": "UUID", "code": "opaque-random-code", "expiresAt": "2027-01-12T16:00:00+01:00" }
 ```
 
-Przykładowe żądanie dla NFC:
-```json
-{
-  "credential": "opaque-random-token",
-  "method": "NFC",
-  "facilityId": "UUID"
-}
-```
+Kod QR zawiera `pgd-access:v1:<code>`. `code` ma co najmniej 128 bitów z generatora kryptograficznego, backend przechowuje tylko jego hash, a ważność wynosi 60 sekund.
 
-Pole `method` informuje backend, w jaki sposób operator odczytał poświadczenie. Nie wybiera innego mechanizmu autoryzacji — logika weryfikacji jest wspólna.
+#### Check-in mieszkańca
+
+```json
+{ "challengeCode": "opaque-random-code", "credential": "opaque-random-token" }
+```
+`challengeCode` to część po prefiksie `pgd-access:v1:`. Backend sprawdza challenge, to, czy poświadczenie należy do zalogowanego użytkownika, jego ważność, rezerwację, obiekt (z challenge) i kierunek.
+
+Pierwsze zgłoszenie do niewygasłego challenge `PENDING` atomowo ustawia `GRANTED` albo `DENIED` i zużywa kod. Kolejne zwracają błąd `CHALLENGE_USED`, a po terminie `CHALLENGE_EXPIRED`.
 
 Odpowiedź przy przyznaniu dostępu:
 ```json
@@ -471,28 +464,32 @@ Odpowiedź przy odmowie:
 }
 ```
 
+#### Status dla pracownika
+
+```json
+{ "challengeId": "UUID", "status": "PENDING" }
+```
+`status`: `PENDING`, `GRANTED`, `DENIED`, `EXPIRED`. Odpowiedź nie zawiera danych mieszkańca ani rezerwacji.
+
 #### Diagram przepływu
 
 ```mermaid
 sequenceDiagram
+    participant STAFF as OPERATOR
     participant USER as USER
-    participant OPERATOR as OPERATOR
     participant BACKEND as BACKEND
 
-    alt Weryfikacja QR
-        USER->>OPERATOR: Pokazuje kod QR
-        OPERATOR->>OPERATOR: Skanuje i odczytuje credential
-    else Weryfikacja NFC
-        USER->>OPERATOR: Przykłada telefon do czytnika NFC
-        OPERATOR->>OPERATOR: Odczytuje credential przez NFC
-    end
-    OPERATOR->>BACKEND: POST /api/v1/access/verify (credential, method, facilityId)
-    BACKEND->>BACKEND: Weryfikuje credential i uprawnienia
-    BACKEND-->>OPERATOR: ACCESS_GRANTED albo ACCESS_DENIED
-    OPERATOR-->>USER: Informacja o wyniku weryfikacji
+    STAFF->>BACKEND: POST /access/challenges (facilityId, direction)
+    BACKEND-->>STAFF: challengeId, code, expiresAt
+    STAFF->>USER: Wyświetla QR
+    USER->>BACKEND: POST /access/check-in (challengeCode, credential)
+    BACKEND->>BACKEND: Weryfikuje i zużywa challenge
+    BACKEND-->>USER: ACCESS_GRANTED albo ACCESS_DENIED
+    STAFF->>BACKEND: GET /access/challenges/{challengeId}
+    BACKEND-->>STAFF: PENDING / GRANTED / DENIED / EXPIRED
 ```
 
-Nie przechowujemy `access_logs`. Weryfikacja nie wymaga tworzenia historii zdarzeń wejścia/wyjścia. Jeżeli w przyszłości będzie potrzebna ewidencja wejść, należy osobno uzgodnić jej zakres i minimalny model danych.
+Nie przechowujemy `access_logs`. Challenge to krótkotrwały stan operacyjny (5.11), a nie historia wejść. Jeżeli w przyszłości będzie potrzebna ewidencja wejść, należy osobno uzgodnić jej zakres i minimalny model danych.
 
 ## 9. Przepływy użytkownika
 
@@ -514,7 +511,7 @@ Nie przechowujemy `access_logs`. Weryfikacja nie wymaga tworzenia historii zdarz
 1. Dyrektor otwiera listę pracowników.
 2. Dodaje użytkownika jako operatora wejścia.
 3. Operator loguje się do uproszczonego widoku.
-4. Widzi wyłącznie skaner QR i obsługę NFC.
+4. Widzi wyłącznie ekran z kodem QR i wynikiem weryfikacji.
 5. Dyrektor może odebrać dostęp.
 
 ### 9.4 Ustawienie dostępności
@@ -542,14 +539,14 @@ Nie przechowujemy `access_logs`. Weryfikacja nie wymaga tworzenia historii zdarz
 4. Backend wylicza wystąpienia i sprawdza kolizje.
 5. Dyrektor zatwierdza serię.
 6. Konkretne rezerwacje pojawiają się w kalendarzu.
-7. Uprawnienia QR/NFC są generowane dla odpowiednich terminów zgodnie z przyjętym sposobem obsługi firmy.
+7. Poświadczenia dostępu są generowane dla odpowiednich terminów zgodnie z przyjętym sposobem obsługi firmy.
 
 ### 9.7 Wejście/wyjście
-1. Operator otwiera ekran skanera.
-2. Skanuje kod QR albo odczytuje poświadczenie przez czytnik NFC.
-3. Aplikacja operatora przesyła odczytane poświadczenie, metodę odczytu i identyfikator obiektu do wspólnego endpointu `/api/v1/access/verify`.
-4. Backend jako jedyne miejsce w systemie weryfikuje poświadczenie, rezerwację, czas, obiekt i uprawnienia użytkownika.
-5. Backend zwraca wynik, a operator widzi jednoznaczną decyzję: zezwolenie albo odmowę.
+1. Operator wybiera wejście albo wyjście; aplikacja tworzy challenge i wyświetla QR.
+2. Mieszkaniec skanuje kod w swojej aplikacji.
+3. Aplikacja mieszkańca wysyła challenge i własne poświadczenie do `/api/v1/access/check-in`.
+4. Backend jako jedyne miejsce w systemie weryfikuje challenge, poświadczenie, rezerwację, czas, obiekt i uprawnienia.
+5. Operator widzi jednoznaczną decyzję: zezwolenie albo odmowę. Po 60 s bez zgłoszenia pojawia się nowy kod.
 
 ## 10. Obsługa błędów
 
@@ -567,12 +564,17 @@ Nie przechowujemy `access_logs`. Weryfikacja nie wymaga tworzenia historii zdarz
 | `TOKEN_EXPIRED` | Token dostępu wygasł |
 | `TOKEN_REVOKED` | Token dostępu unieważniony |
 | `ACCESS_DENIED` | Odmowa dostępu |
+| `CHALLENGE_INVALID` | Nieznany kod challenge |
+| `CHALLENGE_EXPIRED` | Kod challenge wygasł |
+| `CHALLENGE_USED` | Kod challenge został już użyty |
 
 ## 11. Bezpieczeństwo i integralność
 
 - Hasła przechowuj jako bezpieczny hash.
 - Tokeny aktywacyjne i dostępu generuj kryptograficznie bezpiecznym generatorem.
 - Nie używaj ID rezerwacji jako tokenu QR.
+- QR challenge: CSPRNG ≥128 bitów, przechowywany tylko hash, 60 sekund, jednorazowy, powiązany z obiektem, kierunkiem i twórcą; nie loguj kodu.
+- Challenge nie dowodzi fizycznej obecności (kod można przesłać dalej w czasie ważności).
 - Ogranicz ważność tokenu dostępu do terminu rezerwacji i uzgodnionego bufora.
 - Sprawdzaj role i przynależność do placówki po stronie backendu.
 - Weryfikuj dostępność i kolizje w transakcji.
@@ -593,9 +595,11 @@ Nie przechowujemy `access_logs`. Weryfikacja nie wymaga tworzenia historii zdarz
 | Minimalna rezerwacja | 60 minut |
 | Plan lekcji | Bez automatycznego przetwarzania w MVP |
 | Harmonogram | Ręcznie ustawiany |
-| Pracownik | Wyłącznie skaner QR/NFC |
+| Pracownik | Wyłącznie ekran z QR challenge i wynikiem |
+| Kierunek skanowania | Mieszkaniec skanuje kod pracownika |
+| NFC | Nierozstrzygnięte |
 | Rezerwacje | Indywidualne, grupowe, cykliczne firmowe |
 | Firmy | Rezerwacje tworzy dyrektor |
 | Access logs | Brak tabeli |
 | Statystyki MOSiR | Nice-to-have |
-| QR/NFC | Backendowa weryfikacja; urządzenie może być symulowane w demo |
+| Weryfikacja dostępu | Po stronie backendu; fizyczny zamek może być symulowany w demo |
