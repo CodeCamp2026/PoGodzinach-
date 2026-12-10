@@ -7,9 +7,14 @@ services:
       POSTGRES_USER: pogodzinach
       POSTGRES_PASSWORD: pogodzinach
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5433:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pogodzinach -d pogodzinach"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
 
   backend:
     build:
@@ -17,7 +22,8 @@ services:
       dockerfile: Dockerfile
     restart: unless-stopped
     depends_on:
-      - postgres
+      postgres:
+        condition: service_healthy
     environment:
       DATABASE_URL: jdbc:postgresql://postgres:5432/pogodzinach
       DATABASE_USERNAME: pogodzinach

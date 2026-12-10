@@ -127,6 +127,8 @@ Pracujemy równolegle w czterech obszarach. Backend Core oraz Reservations & Acc
 | B-054 | Endpoint wejścia i wyjścia | P1 | Osoba 1 | DONE |
 | B-055 | Testy tokenu wygasłego, unieważnionego i niepasującego do obiektu | P0 | Osoba 1 | DONE |
 | B-056 | Nie tworzyć tabeli `access_logs` | P0 | Osoba 1 | DONE — decyzja |
+| B-057 | Challenge QR operatora: 60 s, hash-only, jedno użycie, status i retencja 5 min | P0 | Osoba 1 | DONE |
+| B-058 | Check-in mieszkańca: własność tokenu, rezerwacja, czas, obiekt i kierunek | P0 | Osoba 1 | DONE |
 
 ## 8. Aplikacja mobilna
 

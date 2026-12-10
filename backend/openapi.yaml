@@ -498,11 +498,86 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/AccessTokenList' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/access/challenges:
+    post:
+      tags: [Access]
+      summary: Utwórz jednorazowy kod QR dla operatora
+      description: Kod jest ważny 60 sekund. Dostęp wymaga roli operatora, dyrektora przypisanego do obiektu albo MOSIR_ADMIN.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateChallengeRequest' }
+      responses:
+        '201':
+          description: Jednorazowy challenge; surowy kod zwracany tylko raz
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CreateChallengeResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/access/challenges/{challengeId}:
+    get:
+      tags: [Access]
+      summary: Sprawdź status challenge utworzonego przez operatora
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: challengeId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Status bez danych osobowych mieszkańca
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChallengeStatus' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/access/check-in:
+    post:
+      tags: [Access]
+      summary: Zgłoś wejście lub wyjście zeskanowanym kodem operatora
+      description: Pierwsze zgłoszenie zużywa challenge również przy odmowie; odpowiedź decyzji dostępu ma HTTP 200.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CheckInRequest' }
+      responses:
+        '200':
+          description: Decyzja backendu
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CheckInResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: Challenge nie istnieje
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
+        '409':
+          description: Challenge został już wykorzystany
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
+        '410':
+          description: Challenge wygasł
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
   /api/v1/access/verify:
     post:
       tags: [Access]
       summary: Zweryfikuj token QR/NFC przy wejściu lub wyjściu
-      description: Decyzja o odmowie również zwraca HTTP 200; sprawdź pole granted w odpowiedzi.
+      deprecated: true
+      description: Legacy endpoint dawnego kierunku skanowania. Używaj challenge QR i /access/check-in. Odmowa zwraca HTTP 200; sprawdź pole granted.
       security: [{ bearerAuth: [] }]
       requestBody:
         required: true
@@ -924,6 +999,42 @@ components:
         reason: { type: string, nullable: true }
         facilityName: { type: string, nullable: true }
         validUntil: { type: string, format: date-time, nullable: true }
+    CreateChallengeRequest:
+      type: object
+      required: [facilityId, direction]
+      properties:
+        facilityId: { type: string, format: uuid }
+        direction: { type: string, enum: [ENTRY, EXIT] }
+    CreateChallengeResponse:
+      type: object
+      required: [challengeId, code, expiresAt]
+      properties:
+        challengeId: { type: string, format: uuid }
+        code: { type: string, description: 'Wartość QR to pgd-access:v1:<code>' }
+        expiresAt: { type: string, format: date-time }
+    ChallengeStatus:
+      type: object
+      required: [challengeId, status]
+      properties:
+        challengeId: { type: string, format: uuid }
+        status: { type: string, enum: [PENDING, GRANTED, DENIED, EXPIRED] }
+        reason: { type: string, nullable: true }
+    CheckInRequest:
+      type: object
+      required: [challengeCode, credential]
+      properties:
+        challengeCode: { type: string, description: 'Kod z QR; można przekazać sam kod lub pgd-access:v1:<code>' }
+        credential: { type: string, description: 'Poświadczenie rezerwacji z endpointu access-token' }
+    CheckInResponse:
+      type: object
+      required: [granted, result]
+      properties:
+        granted: { type: boolean }
+        result: { type: string, enum: [ACCESS_GRANTED, ACCESS_DENIED] }
+        reservationId: { type: string, format: uuid, nullable: true }
+        facilityName: { type: string, nullable: true }
+        validUntil: { type: string, format: date-time, nullable: true }
+        reason: { type: string, nullable: true }
     CompanyInput:
       type: object
       required: [name]

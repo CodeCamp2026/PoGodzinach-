@@ -4,6 +4,7 @@ import io.ktor.serialization.kotlinx.json.*
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.server.application.*
+import io.ktor.server.application.ApplicationStopped
 import io.ktor.server.engine.*
 import io.ktor.server.netty.*
 import io.ktor.server.plugins.contentnegotiation.*
@@ -12,6 +13,8 @@ import io.ktor.server.response.*
 import io.ktor.server.routing.*
 import kotlinx.serialization.json.Json
 import pl.pogodzinach.access.AccessRouter
+import pl.pogodzinach.access.AccessChallengeRepository
+import pl.pogodzinach.access.AccessChallengeService
 import pl.pogodzinach.access.AccessTokenRepository
 import pl.pogodzinach.access.AccessTokenService
 import pl.pogodzinach.auth.AuthRouter
@@ -38,6 +41,8 @@ import pl.pogodzinach.schools.SchoolService
 import pl.pogodzinach.series.ReservationSeriesRouter
 import pl.pogodzinach.series.ReservationSeriesService
 import pl.pogodzinach.users.UserRepository
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 fun main() {
     embeddedServer(Netty, port = 8080, module = Application::module).start(wait = true)
@@ -107,7 +112,32 @@ fun Application.module() {
     val reservationRouter = ReservationRouter(authService, userRepository, reservationService)
 
     // B-050–B-055: QR/NFC
-    val accessRouter = AccessRouter(accessTokenService, authRouter, userRepository)
+    val accessChallengeRepository = AccessChallengeRepository(dataSource)
+    val accessRouter = AccessRouter(
+        accessTokenService,
+        AccessChallengeService(accessChallengeRepository),
+        authRouter,
+        userRepository,
+        facilityRepository,
+        membershipRepository
+    )
+
+    val challengeCleanup = Executors.newSingleThreadScheduledExecutor { runnable ->
+        Thread(runnable, "access-challenge-cleanup").apply { isDaemon = true }
+    }
+    challengeCleanup.scheduleWithFixedDelay(
+        {
+            try {
+                accessChallengeRepository.deleteExpired()
+            } catch (_: Exception) {
+                environment.log.error("Nie udało się usunąć wygasłych challenge QR")
+            }
+        },
+        0,
+        1,
+        TimeUnit.SECONDS
+    )
+    environment.monitor.subscribe(ApplicationStopped) { challengeCleanup.shutdown() }
 
     // B-040–B-045: firmy i serie rezerwacji
     val reservationSeriesRouter = ReservationSeriesRouter(
