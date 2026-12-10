@@ -1,14 +1,20 @@
-import { Camera, type CameraRef, Map, Marker, UserLocation } from '@maplibre/maplibre-react-native';
+import type { CameraRef } from '@maplibre/maplibre-react-native';
 import * as Location from 'expo-location';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { getFacilities } from '@/api/facilities';
 import type { Facility } from '@/api/types';
-import { colors, ErrorMessage, errorMessage, fontSize, Loading, radius, spacing } from '@/components/ui';
+import { colors, EmptyState, ErrorMessage, errorMessage, fontSize, Loading, radius, Screen, spacing } from '@/components/ui';
 import { FacilityCard } from '@/features/facilities/FacilityCard';
-import { FacilityPin, LUBLIN_CENTER, MAP_STYLE_URL } from '@/features/facilities/mapShared';
+import {
+  FacilityPin,
+  LUBLIN_CENTER,
+  MAP_STYLE_URL,
+  MapLibre,
+  MapUnavailableNote,
+} from '@/features/facilities/mapShared';
 
 export default function MapScreen() {
   const cameraRef = useRef<CameraRef>(null);
@@ -36,6 +42,7 @@ export default function MapScreen() {
 
   // Lokalizacja jest opcjonalna: brak zgody lub błąd → mapa zostaje na Lublinie, bez komunikatu.
   useEffect(() => {
+    if (!MapLibre) return;
     (async () => {
       try {
         const { granted } = await Location.requestForegroundPermissionsAsync();
@@ -54,6 +61,32 @@ export default function MapScreen() {
       }
     })();
   }, []);
+
+  // Brak modułu natywnego (np. Expo Go) → lista obiektów zamiast mapy.
+  if (!MapLibre) {
+    return (
+      <Screen>
+        <MapUnavailableNote />
+        {loading ? (
+          <Loading text="Ładowanie obiektów…" />
+        ) : error ? (
+          <ErrorMessage message={error} onRetry={load} />
+        ) : (
+          <FlatList
+            data={facilities}
+            keyExtractor={(item) => item.id}
+            renderItem={({ item }) => (
+              <FacilityCard facility={item} onPress={() => router.push(`/facility/${item.id}`)} />
+            )}
+            contentContainerStyle={facilities.length === 0 ? styles.emptyList : styles.list}
+            ListEmptyComponent={<EmptyState title="Brak obiektów do wyświetlenia." />}
+          />
+        )}
+      </Screen>
+    );
+  }
+
+  const { Map, Camera, Marker, UserLocation } = MapLibre;
 
   return (
     <View style={styles.container}>
@@ -124,4 +157,6 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.xs,
   },
   closeText: { fontSize: fontSize.sm, color: colors.primary, fontWeight: '600' },
+  list: { gap: spacing.sm, paddingBottom: spacing.md },
+  emptyList: { flexGrow: 1 },
 });

@@ -1,4 +1,3 @@
-import { Camera, Map, Marker } from '@maplibre/maplibre-react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -6,7 +5,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { getFacility } from '@/api/facilities';
 import type { Facility } from '@/api/types';
 import { Button, colors, ErrorMessage, errorMessage, fontSize, Loading, radius, Screen, spacing } from '@/components/ui';
-import { FacilityPin, MAP_STYLE_URL } from '@/features/facilities/mapShared';
+import { FacilityPin, MAP_STYLE_URL, MapLibre, MapUnavailableNote } from '@/features/facilities/mapShared';
 import { FACILITY_TYPE_LABELS } from '@/features/facilities/typeLabels';
 
 export default function FacilityDetailsScreen() {
@@ -68,22 +67,26 @@ export default function FacilityDetailsScreen() {
         <Row label="Cena" value="0,00 zł" />
       </View>
 
-      <View style={styles.mapBox}>
-        <Map
-          style={styles.map}
-          mapStyle={MAP_STYLE_URL}
-          dragPan={false}
-          touchZoom={false}
-          doubleTapZoom={false}
-          touchRotate={false}
-          touchPitch={false}
-        >
-          <Camera initialViewState={{ center: lngLat, zoom: 15 }} />
-          <Marker lngLat={lngLat} anchor="bottom">
-            <FacilityPin />
-          </Marker>
-        </Map>
-      </View>
+      {MapLibre ? (
+        <View style={styles.mapBox}>
+          <MapLibre.Map
+            style={styles.map}
+            mapStyle={MAP_STYLE_URL}
+            dragPan={false}
+            touchZoom={false}
+            doubleTapZoom={false}
+            touchRotate={false}
+            touchPitch={false}
+          >
+            <MapLibre.Camera initialViewState={{ center: lngLat, zoom: 15 }} />
+            <MapLibre.Marker lngLat={lngLat} anchor="bottom">
+              <FacilityPin />
+            </MapLibre.Marker>
+          </MapLibre.Map>
+        </View>
+      ) : (
+        <MapUnavailableNote />
+      )}
 
       <Button title="Zarezerwuj termin" onPress={() => router.push(`/facility/${facility.id}/book`)} />
     </Screen>
