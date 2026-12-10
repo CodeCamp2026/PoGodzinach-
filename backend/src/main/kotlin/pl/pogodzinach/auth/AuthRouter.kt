@@ -6,6 +6,7 @@ import io.ktor.server.response.*
 import io.ktor.server.routing.*
 import io.ktor.http.HttpStatusCode
 import pl.pogodzinach.error.ApiError
+import pl.pogodzinach.users.User
 import pl.pogodzinach.users.UserCredentials
 import pl.pogodzinach.users.UserInfo
 import pl.pogodzinach.users.UserRepository
@@ -67,5 +68,27 @@ class AuthRouter(
 
     fun requireAuth(call: ApplicationCall): UUID? {
         return extractToken(call)?.let { authService.getUserId(it) }
+    }
+
+    /**
+     * Weryfikuje sesję i rolę systemową. Przy braku sesji lub roli odpowiada błędem
+     * i zwraca null, więc wywołujący powinien przerwać obsługę żądania.
+     */
+    suspend fun requireSystemRole(call: ApplicationCall, vararg allowedRoles: String): User? {
+        val userId = requireAuth(call)
+        if (userId == null) {
+            call.respond(HttpStatusCode.Unauthorized, ApiError("UNAUTHORIZED", "Brak sesji lub wygasły token"))
+            return null
+        }
+        val user = userRepository.findById(userId)
+        if (user == null) {
+            call.respond(HttpStatusCode.Unauthorized, ApiError("UNAUTHORIZED", "Użytkownik nie znaleziony"))
+            return null
+        }
+        if (user.systemRole !in allowedRoles) {
+            call.respond(HttpStatusCode.Forbidden, ApiError("FORBIDDEN", "Brak wymaganych uprawnień"))
+            return null
+        }
+        return user
     }
 }
