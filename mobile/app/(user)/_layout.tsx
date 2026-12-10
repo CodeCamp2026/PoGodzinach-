@@ -47,6 +47,11 @@ function tabIcon(name: TabIcon) {
   };
 }
 
+// Ekrany poza paskiem (konto, obiekt) chowamy przez `tabBarButton`, NIE przez `href: null`:
+// w expo-router 58 `href: null` oznacza zakładkę jako ukrytą, a aktywna ukryta zakładka jest od razu
+// przekierowywana na zakładkę początkową (mapę) — przez to „Zarezerwuj termin” wracało na mapę.
+const hideFromTabBar = () => null;
+
 // Zakładki mieszkańca: same ikony (Mapa, Lista, Rezerwacje). Konto otwiera kółko w nagłówku.
 // Ekrany tworzą ich właściciele (MOBILE-2: map, list, facility; MOBILE-3: reservations).
 export default function UserLayout() {
@@ -78,10 +83,10 @@ export default function UserLayout() {
       {/* Konto — poza paskiem, otwierane kółkiem w nagłówku. */}
       <Tabs.Screen
         name="account"
-        options={{ href: null, title: 'Konto', header: () => <Header title="Konto" onBack={() => router.back()} /> }}
+        options={{ tabBarButton: hideFromTabBar, title: 'Konto', header: () => <Header title="Konto" onBack={() => router.back()} /> }}
       />
       {/* Szczegóły obiektu i rezerwacja — poza paskiem zakładek, z własnym stosem. */}
-      <Tabs.Screen name="facility" options={{ href: null, headerShown: false }} />
+      <Tabs.Screen name="facility" options={{ tabBarButton: hideFromTabBar, headerShown: false }} />
     </Tabs>
   );
 }
