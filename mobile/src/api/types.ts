@@ -22,8 +22,8 @@ export type User = {
   firstName: string | null;
   lastName: string | null;
   role: Role;
-  /** Placówka operatora/dyrektora; null dla USER i MOSIR_ADMIN. */
-  schoolId: Uuid | null;
+  /** Placówka operatora/dyrektora; backend pomija pole dla USER i MOSIR_ADMIN. */
+  schoolId?: Uuid | null;
 };
 
 export type LoginRequest = {

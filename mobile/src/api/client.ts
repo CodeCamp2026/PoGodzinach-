@@ -14,7 +14,8 @@ export type ApiOptions = {
   query?: Record<string, QueryValue>;
 };
 
-const API_URL = process.env.EXPO_PUBLIC_API_URL;
+// Bez końcowego „/”, żeby nie skleić „//api/v1”.
+const API_URL = process.env.EXPO_PUBLIC_API_URL?.replace(/\/+$/, '');
 const USE_MOCKS = process.env.EXPO_PUBLIC_USE_MOCKS === 'true'; // MOCK
 
 // Token trzymany w pamięci; trwały zapis (SecureStore) obsługuje src/auth.
