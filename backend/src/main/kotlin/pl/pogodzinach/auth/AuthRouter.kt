@@ -6,7 +6,7 @@ import io.ktor.server.response.*
 import io.ktor.server.routing.*
 import io.ktor.http.HttpStatusCode
 import pl.pogodzinach.error.ApiError
-import pl.pogodzinach.users.SchoolMembershipRepository
+import pl.pogodzinach.schools.SchoolMembershipRepository
 import pl.pogodzinach.users.User
 import pl.pogodzinach.users.UserCredentials
 import pl.pogodzinach.users.UserInfo
@@ -89,7 +89,7 @@ class AuthRouter(
     }
 
     fun toUserInfo(user: User): UserInfo {
-        val membership = user.id?.let { membershipRepository.findByUserId(it) }
+        val membership = user.id?.let { membershipRepository.findByUserId(it).firstOrNull() }
         return UserInfo(
             id = user.id!!.toString(),
             email = user.email,

@@ -1,7 +1,6 @@
 package pl.pogodzinach.schools
 
 import pl.pogodzinach.auth.AuthService
-import pl.pogodzinach.users.SchoolMembershipRepository
 import pl.pogodzinach.users.User
 import pl.pogodzinach.users.UserRepository
 import java.security.MessageDigest
@@ -81,7 +80,9 @@ class SchoolService(
                 systemRole = "SCHOOL_DIRECTOR"
             )
         )
-        membershipRepository.create(claimedSchoolId, user.id!!, "DIRECTOR")
+        membershipRepository.create(
+            SchoolMembership(schoolId = claimedSchoolId, userId = user.id!!, role = SchoolMembership.DIRECTOR)
+        )
         return ActivationResult.Success(user)
     }
 

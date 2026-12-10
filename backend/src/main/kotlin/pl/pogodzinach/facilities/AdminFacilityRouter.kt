@@ -40,6 +40,7 @@ data class UpdateFacilityRequest(
 data class FacilityResponse(
     val id: String,
     val schoolId: String,
+    val schoolName: String? = null,
     val name: String,
     val type: String,
     val description: String?,
@@ -48,8 +49,8 @@ data class FacilityResponse(
     val longitude: Double?,
     val capacity: Int?,
     val isActive: Boolean,
-    val createdAt: String?,
-    val updatedAt: String?
+    val createdAt: String? = null,
+    val updatedAt: String? = null
 )
 
 fun Facility.toResponse(): FacilityResponse = FacilityResponse(

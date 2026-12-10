@@ -3,7 +3,10 @@ package pl.pogodzinach.reservations
 import pl.pogodzinach.users.User
 import java.util.UUID
 
-class ReservationService(private val reservationRepository: ReservationRepository) {
+class ReservationService(
+    private val reservationRepository: ReservationRepository,
+    private val onCancelled: (UUID) -> Unit = {}
+) {
 
     fun createReservation(userId: UUID, request: CreateReservationRequest): Reservation {
         val type = ReservationPolicy.parseType(request.type)
@@ -46,7 +49,11 @@ class ReservationService(private val reservationRepository: ReservationRepositor
         if (reservation.status != ReservationStatus.CONFIRMED) {
             throw IllegalStateException("Anulować można tylko potwierdzoną rezerwację")
         }
-        return reservationRepository.cancel(reservation.id!!)
+        val reservationId = reservation.id!!
+        val cancelled = reservationRepository.cancel(reservationId)
             ?: throw IllegalStateException("Rezerwacja nie istnieje")
+        // B-053: anulowanie rezerwacji unieważnia wydane dla niej tokeny dostępu.
+        onCancelled(reservationId)
+        return cancelled
     }
 }
