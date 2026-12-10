@@ -99,3 +99,11 @@ maks. 1/s), więc wymaga internetu.
 7. `POST /schools/{id}/members` przyjmuje `{ email }` istniejącego konta.
 8. Kolizja serii firmowej: `409 { code: "SERIES_CONFLICTS", message, conflicts: [{ startsAt, endsAt, reason }] }`.
 9. **Brak w ARCHITECTURE.md:** `GET /admin/stats` i `GET /schools/{id}/stats?from=&to=&bucket=day|month` — pulpit (sposób liczenia: `src/lib/usageStats.ts`).
+
+## Wygląd
+
+Motyw jest wspólny z aplikacją mobilną (`mobile/src/components/ui/theme.ts`, `mobile/design/README.md`):
+zielony MOSiR `#8dc63f` z ciemnym tekstem, zielony tekst `#4a7a1a`, szary `#636466`, czerwień `#ed1c24`
+tylko w akcentach. Zmienne są w `:root` w `src/index.css`. Ikony typów obiektów pochodzą z `mobile/design/icons`.
+Logo MOSiR Lublin (`src/assets/mosir-lublin*.svg`) i favicon pobrano z mosir.lublin.pl —
+przed publicznym wdrożeniem trzeba potwierdzić z MOSiR zgodę na użycie znaku.

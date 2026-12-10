@@ -1,5 +1,5 @@
 import { FullscreenControl, LngLatBounds, Map as MapLibreMap, Marker, NavigationControl, Popup } from 'maplibre-gl';
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router';
 import * as api from '../../api/endpoints';
@@ -9,17 +9,12 @@ import { MAP_STYLES, POLAND_CENTER, type MapStyleId as StyleId } from '../../lib
 import { useLoad } from '../../lib/useLoad';
 import type { Facility, FacilityType, School } from '../../types';
 import { FACILITY_TYPE_LABELS } from './FacilitiesSection';
+import { FACILITY_ICON_URL, FacilityIcon } from '../../components/FacilityIcon';
 
 // Mapa MOSiR: wszystkie placówki i ich aktywne obiekty sportowe (kafelki OpenFreeMap, renderer MapLibre).
 // Nieaktywne obiekty nie są pokazywane — zgodnie z komunikatem przy dezaktywacji („zniknie z mapy”).
 
-const FACILITY_TYPE_STYLE: Record<FacilityType, { color: string; icon: string }> = {
-  PITCH: { color: '#16a34a', icon: '⚽' },
-  POOL: { color: '#0284c7', icon: '🏊' },
-  GYM: { color: '#ea580c', icon: '🏋️' },
-  COURT: { color: '#9333ea', icon: '🎾' },
-  OTHER: { color: '#64748b', icon: '📍' },
-};
+// Znaczniki jak w aplikacji mobilnej: białe kółko z zieloną ramką i ikoną typu (FacilityIcon).
 
 const SCHOOL_PIN_HEIGHT = 40;
 
@@ -104,12 +99,13 @@ export default function MapSection() {
     };
 
     for (const p of visiblePlaced) {
-      const { color, icon } = FACILITY_TYPE_STYLE[p.facility.type];
       const el = document.createElement('button');
       el.type = 'button';
       el.className = 'map-pin-facility';
-      el.style.setProperty('--pin-color', color);
-      el.textContent = icon;
+      const img = document.createElement('img');
+      img.src = FACILITY_ICON_URL[p.facility.type];
+      img.alt = '';
+      el.append(img);
       el.title = `${p.facility.name} · ${FACILITY_TYPE_LABELS[p.facility.type]}`;
       el.setAttribute('aria-label', el.title);
       add(markerKey('facility', p.facility.id), el, p, { anchor: 'center', offset: p.offset }, { kind: 'facility', id: p.facility.id, fly: false });
@@ -259,11 +255,10 @@ export default function MapSection() {
                   key={type}
                   type="button"
                   className={hiddenTypes.has(type) ? 'map-chip is-off' : 'map-chip'}
-                  style={{ '--pin-color': FACILITY_TYPE_STYLE[type].color } as CSSProperties}
                   aria-pressed={!hiddenTypes.has(type)}
                   onClick={() => toggleType(type)}
                 >
-                  <span className="map-chip-icon">{FACILITY_TYPE_STYLE[type].icon}</span>
+                  <span className="map-chip-icon"><FacilityIcon type={type} size={18} /></span>
                   {FACILITY_TYPE_LABELS[type]}
                   <span className="map-chip-count">{typeCounts[type]}</span>
                 </button>
@@ -345,12 +340,11 @@ function SchoolListItem({
                   type="button"
                   data-key={markerKey('facility', f.id)}
                   className={isSelected('facility', f.id) ? 'map-facility is-selected' : 'map-facility'}
-                  style={{ '--pin-color': FACILITY_TYPE_STYLE[f.type].color } as CSSProperties}
                   onClick={() => onSelect('facility', f.id)}
                   disabled={!onMap || hidden}
                   title={hidden ? 'Typ ukryty filtrem' : undefined}
                 >
-                  <span className="map-facility-icon">{FACILITY_TYPE_STYLE[f.type].icon}</span>
+                  <span className="map-facility-icon"><FacilityIcon type={f.type} size={18} /></span>
                   <span className="map-facility-name">{f.name}</span>
                   <small>{onMap ? FACILITY_TYPE_LABELS[f.type] : 'bez lokalizacji'}</small>
                 </button>
@@ -373,8 +367,8 @@ function SchoolPopup({ school, facilities }: { school: School | undefined; facil
       {facilities.length > 0 ? (
         <ul className="popup-tags">
           {facilities.map((f) => (
-            <li key={f.id} style={{ '--pin-color': FACILITY_TYPE_STYLE[f.type].color } as CSSProperties}>
-              {FACILITY_TYPE_STYLE[f.type].icon} {f.name}
+            <li key={f.id}>
+              <FacilityIcon type={f.type} size={16} /> {f.name}
             </li>
           ))}
         </ul>
@@ -392,11 +386,10 @@ function FacilityPopup({ placed, schoolById }: { placed: PlacedFacility | undefi
   if (!placed) return null;
   const { facility } = placed;
   const school = schoolById.get(facility.schoolId);
-  const { color, icon } = FACILITY_TYPE_STYLE[facility.type];
   return (
     <div className="popup-body">
-      <span className="popup-kicker" style={{ color }}>
-        {icon} {FACILITY_TYPE_LABELS[facility.type]}
+      <span className="popup-kicker">
+        <FacilityIcon type={facility.type} size={16} /> {FACILITY_TYPE_LABELS[facility.type]}
       </span>
       <h4>{facility.name}</h4>
       {school && <p className="muted small">{school.name}</p>}
