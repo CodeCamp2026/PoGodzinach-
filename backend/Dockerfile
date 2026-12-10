@@ -2,7 +2,9 @@
 FROM gradle:9.9.3-jdk21 AS builder
 WORKDIR /home/gradle/project
 COPY . .
-RUN gradle installDist --no-daemon -x test
+# Clear any build output copied in from a local context so removed migrations
+# cannot leak into the packaged runtime JAR.
+RUN gradle clean installDist --no-daemon -x test
 
 FROM eclipse-temurin:21-jre-alpine
 WORKDIR /app
