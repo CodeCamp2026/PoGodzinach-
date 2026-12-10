@@ -51,7 +51,10 @@ class ReservationRepository(private val dataSource: DataSource) {
     fun findById(id: UUID): Reservation? {
         val conn = dataSource.connection
         try {
-            val ps = conn.prepareStatement("SELECT $COLUMNS FROM reservations WHERE id = ?")
+            val ps = conn.prepareStatement(
+                "SELECT $COLUMNS FROM reservations r " +
+                    "LEFT JOIN facilities f ON f.id = r.facility_id WHERE r.id = ?"
+            )
             ps.setObject(1, id)
             val rs = ps.executeQuery()
             return if (rs.next()) mapRow(rs) else null
@@ -64,7 +67,9 @@ class ReservationRepository(private val dataSource: DataSource) {
         val conn = dataSource.connection
         try {
             val ps = conn.prepareStatement(
-                "SELECT $COLUMNS FROM reservations WHERE user_id = ? ORDER BY starts_at DESC"
+                "SELECT $COLUMNS FROM reservations r " +
+                    "LEFT JOIN facilities f ON f.id = r.facility_id " +
+                    "WHERE r.user_id = ? ORDER BY r.starts_at DESC"
             )
             ps.setObject(1, userId)
             val rs = ps.executeQuery()
@@ -80,8 +85,11 @@ class ReservationRepository(private val dataSource: DataSource) {
         val conn = dataSource.connection
         try {
             val ps = conn.prepareStatement(
-                "UPDATE reservations SET status = 'CANCELLED', updated_at = NOW() " +
-                    "WHERE id = ? RETURNING $COLUMNS"
+                "WITH cancelled AS (" +
+                    "UPDATE reservations SET status = 'CANCELLED', updated_at = NOW() " +
+                    "WHERE id = ? RETURNING *) " +
+                    "SELECT $COLUMNS FROM cancelled r " +
+                    "LEFT JOIN facilities f ON f.id = r.facility_id"
             )
             ps.setObject(1, id)
             val rs = ps.executeQuery()
@@ -155,10 +163,12 @@ class ReservationRepository(private val dataSource: DataSource) {
 
     private fun insert(conn: Connection, reservation: Reservation): Reservation {
         val ps = conn.prepareStatement(
-            "INSERT INTO reservations " +
+            "WITH inserted AS (INSERT INTO reservations " +
                 "(facility_id, user_id, company_id, series_id, type, starts_at, ends_at, " +
                 "participants_count, price, status, created_by) " +
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING $COLUMNS"
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *) " +
+                "SELECT $COLUMNS FROM inserted r " +
+                "LEFT JOIN facilities f ON f.id = r.facility_id"
         )
         ps.setUuid(1, reservation.facilityId)
         ps.setUuid(2, reservation.userId)
@@ -183,6 +193,7 @@ class ReservationRepository(private val dataSource: DataSource) {
     private fun mapRow(rs: ResultSet): Reservation = Reservation(
         id = rs.getObject("id", UUID::class.java),
         facilityId = rs.getObject("facility_id", UUID::class.java),
+        facilityName = rs.getString("facility_name"),
         userId = rs.getObject("user_id", UUID::class.java),
         companyId = rs.getObject("company_id", UUID::class.java),
         seriesId = rs.getObject("series_id", UUID::class.java),
@@ -199,7 +210,8 @@ class ReservationRepository(private val dataSource: DataSource) {
 
     private companion object {
         const val COLUMNS =
-            "id, facility_id, user_id, company_id, series_id, type, starts_at, ends_at, " +
-                "participants_count, price, status, created_by, created_at, updated_at"
+            "r.id, r.facility_id, r.user_id, r.company_id, r.series_id, r.type, r.starts_at, r.ends_at, " +
+                "r.participants_count, r.price, r.status, r.created_by, r.created_at, r.updated_at, " +
+                "f.name AS facility_name"
     }
 }

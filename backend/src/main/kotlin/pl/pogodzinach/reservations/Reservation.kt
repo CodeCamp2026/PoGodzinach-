@@ -12,6 +12,7 @@ enum class ReservationStatus { CONFIRMED, CANCELLED, EXPIRED }
 data class Reservation(
     val id: UUID? = null,
     val facilityId: UUID,
+    val facilityName: String? = null,
     val userId: UUID? = null,
     val companyId: UUID? = null,
     val seriesId: UUID? = null,
@@ -40,6 +41,7 @@ data class CreateReservationRequest(
 data class ReservationResponse(
     val id: String,
     val facilityId: String,
+    val facilityName: String?,
     val userId: String?,
     val type: String,
     val startsAt: String,
@@ -53,6 +55,7 @@ data class ReservationResponse(
         fun from(reservation: Reservation): ReservationResponse = ReservationResponse(
             id = reservation.id!!.toString(),
             facilityId = reservation.facilityId.toString(),
+            facilityName = reservation.facilityName,
             userId = reservation.userId?.toString(),
             type = reservation.type.name,
             startsAt = reservation.startsAt.toString(),

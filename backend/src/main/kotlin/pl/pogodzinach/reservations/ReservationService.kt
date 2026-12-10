@@ -30,6 +30,8 @@ class ReservationService(private val reservationRepository: ReservationRepositor
 
     fun findById(id: UUID): Reservation? = reservationRepository.findById(id)
 
+    fun listMyReservations(userId: UUID): List<Reservation> = reservationRepository.findByUserId(userId)
+
     fun canManage(user: User, reservation: Reservation): Boolean {
         if (reservation.userId != null && reservation.userId == user.id) return true
         if (user.systemRole == "MOSIR_ADMIN") return true
