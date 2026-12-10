@@ -157,7 +157,7 @@ Pracujemy równolegle w czterech obszarach. Backend Core oraz Reservations & Acc
 | W-006 | Panel szkoły — rezerwacje | P1 | Osoba 2 | IN_PROGRESS — UI gotowe na mockach; brak endpointu listy rezerwacji szkoły w ARCHITECTURE |
 | W-007 | Zarządzanie operatorami wejścia | P1 | Osoba 2 | IN_PROGRESS — UI gotowe na mockach; czeka na API |
 | W-008 | Formularz rezerwacji cyklicznej firmy | P1 | Osoba 2 | IN_PROGRESS — UI gotowe na mockach; czeka na API |
-| W-009 | Dedykowany ekran operatora QR/NFC | P0 | Osoba 2 | USUNIĘTE z panelu web na prośbę (zaślepka, trasa `/operator` i link z MOSiR wycofane). **Do decyzji zespołu**: gdzie powstanie ekran skanera — ARCHITECTURE §4/§9.3/§9.7 nadal go wymaga |
+| W-009 | Dedykowany ekran operatora QR/NFC | P0 | Osoba 2 | USUNIĘTE z panelu web na prośbę (zaślepka, trasa `/operator` i link z MOSiR wycofane). Ekran skanera jest w aplikacji mobilnej (M-009, M-010) |
 | W-010 | Plan lekcji (ręcznie lub z CSV) nakładany na semestr/rok → blokady UNAVAILABLE po zatwierdzeniu przez dyrektora | P2 | Osoba 2 | IN_PROGRESS — UI gotowe na mockach. **Zmiana zakresu**: PRD/AGENTS wyłączają to z MVP (N-002–N-004) — wymaga akceptacji zespołu |
 | W-011 | Panel MOSiR — mapa placówek i obiektów (OpenFreeMap + MapLibre, filtry typów, dymki ze szczegółami) | P2 | Osoba 2 | IN_PROGRESS — UI gotowe na mockach (`GET /admin/schools`, `GET /admin/facilities`); dodane na prośbę użytkownika |
 
