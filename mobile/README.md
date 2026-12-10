@@ -1,5 +1,120 @@
-# Aplikacja mobilna
+# Aplikacja mobilna — Sport po dzwonku
 
-React Native + Expo + TypeScript, dla mieszkańców: mapa, rezerwacje, QR/NFC.
+Expo SDK 58 + React Native + TypeScript + expo-router. Mieszkańcy: mapa, rezerwacje, kod QR. Operator wejścia: skaner QR.
 
-Projekt Expo nie jest jeszcze zainicjalizowany (M-001).
+Mapa (MapLibre) wymaga dev builda. W Expo Go działa wszystko poza mapą (zamiast niej komunikat; lista obiektów działa). Wejście na obiekt wyłącznie kodem QR.
+
+## Wymagania
+
+- Node.js 20+ i npm
+- Telefon z Androidem lub iPhone (skaner QR wymaga aparatu)
+- Konto Expo (build w chmurze EAS) — Android Studio nie jest potrzebne
+
+## Instalacja
+
+```bash
+cd mobile
+npm install
+cp .env.example .env
+```
+
+W `.env` ustaw adres backendu widoczny z telefonu (IP laptopa w tej samej sieci Wi-Fi, bez `/api/v1`):
+
+```
+EXPO_PUBLIC_API_URL=http://192.168.1.23:8080
+```
+
+`EXPO_PUBLIC_USE_MOCKS=true` (tymczasowe, do pracy bez backendu) — klient API bierze odpowiedzi z `src/mocks/` zamiast z serwera. Logowanie dowolnym hasłem; e-mail z „operator” → operator, z „dyrektor”/„admin” → komunikat o panelu web, reszta → mieszkaniec. Przy prawdziwym backendzie: `false`.
+
+## Skrót
+
+```bash
+npx eas-cli@latest build --profile development --platform android   # raz: APK z dev clientem
+# zainstaluj APK z linku na telefonie
+npx expo start --dev-client                                         # codziennie: serwer JS
+# w aplikacji na telefonie zeskanuj QR z terminala
+```
+
+## Dev build na Androida przez EAS (bez Android Studio)
+
+Build robi się raz — ponownie tylko po zmianie bibliotek natywnych, pluginów albo `app.json`. Zmiany w kodzie TS/TSX nie wymagają nowego builda.
+
+1. Załóż darmowe konto na https://expo.dev i zaloguj się w terminalu (w folderze `mobile/`):
+   ```bash
+   npx eas-cli@latest login
+   ```
+2. Zbuduj APK z dev clientem (profil `development` z `eas.json`):
+   ```bash
+   npx eas-cli@latest build --profile development --platform android
+   ```
+   - Przy pierwszym buildzie EAS zapyta o utworzenie projektu (odpowiedz „Y”) i dopisze `extra.eas.projectId` do `app.json` — zacommituj tę zmianę.
+   - Zapyta też o keystore Androida — wybierz wygenerowanie nowego.
+   - Build trwa ok. 10–20 min w chmurze; EAS buduje tylko pliki śledzone przez git (`.env` nie jest potrzebny do builda).
+3. Po zakończeniu otwórz na telefonie link/QR z terminala (albo z https://expo.dev → Builds), pobierz APK i zainstaluj (zezwól na instalację z nieznanych źródeł).
+
+Alternatywa z Android Studio: `npx expo run:android` (telefon przez USB z debugowaniem USB).
+
+## Uruchomienie z dev clientem (codziennie)
+
+1. Laptop i telefon w tej samej sieci Wi-Fi. W `mobile/.env` ustaw `EXPO_PUBLIC_API_URL` (IP laptopa) i ewentualnie `EXPO_PUBLIC_USE_MOCKS`.
+2. Na laptopie:
+   ```bash
+   npx expo start --dev-client
+   ```
+3. Na telefonie otwórz zainstalowaną aplikację „Sport po dzwonku” i zeskanuj QR z terminala albo wybierz serwer z listy.
+   Jeśli telefon nie widzi serwera (sieć szkolna/hackathonowa blokuje ruch między urządzeniami): `npx expo start --dev-client --tunnel`.
+
+Po zmianie `.env` zrestartuj `npx expo start` (z opcją `-c`, żeby wyczyścić cache).
+
+## Expo Go (bez builda — najprostsze)
+
+Działa na Androidzie i iPhonie z aplikacją **Expo Go** ze sklepu (wersja dla SDK 58). Mapa (MapLibre) to moduł natywny spoza Expo Go — w Expo Go zamiast mapy jest komunikat, reszta aplikacji działa: logowanie, lista i szczegóły obiektów, rezerwacje, kod QR, skaner QR operatora.
+
+1. Laptop i telefon w tej samej sieci Wi-Fi, `mobile/.env` ustawiony.
+2. Na laptopie:
+   ```bash
+   npx expo start --go
+   ```
+3. Android: w Expo Go „Scan QR code”. iPhone: zeskanuj QR aparatem i otwórz w Expo Go.
+   Gdy telefon nie widzi laptopa: `npx expo start --go --tunnel`.
+
+## iPhone przez Xcode (plan B, darmowe konto Apple)
+
+Wymaga Maca z Xcode i kabla USB. Działa cała aplikacja, w tym mapa i skaner QR.
+
+1. Na Macu, w `mobile/`:
+   ```bash
+   npm install
+   cp .env.example .env   # ustaw EXPO_PUBLIC_API_URL
+   npx expo run:ios --device
+   ```
+   Wybierz podłączonego iPhone'a z listy. Na iPhonie włącz Tryb dewelopera (Ustawienia → Prywatność i ochrona → Tryb dewelopera), jeśli Xcode o to poprosi.
+2. Jeśli build zatrzyma się na podpisywaniu: otwórz `ios/*.xcworkspace` w Xcode → target aplikacji → **Signing & Capabilities** → zaznacz „Automatically manage signing” → Team: **Personal Team** (Twoje Apple ID). Gdy bundle ID `pl.pogodzinach.mobile` jest zajęty, zmień go tam na unikalny (np. z dopiskiem swojego imienia). Potem ponownie `npx expo run:ios --device`.
+3. Na iPhonie: **Ustawienia → Ogólne → VPN i urządzenia** → Twoje Apple ID → **Zaufaj**. Otwórz aplikację.
+4. Kolejne uruchomienia bez budowania: `npx expo start --dev-client` i otwarcie aplikacji na iPhonie. Aplikacja z darmowego konta działa 7 dni.
+
+## Sprawdzanie kodu
+
+```bash
+npx tsc --noEmit
+npx expo-doctor
+```
+
+## Struktura
+
+```
+app/                  ekrany (expo-router)
+  _layout.tsx         AuthProvider + ochrona grup tras wg roli
+  index.tsx           start: GET /auth/me → przekierowanie wg roli
+  (auth)/             logowanie, rejestracja
+  (user)/             zakładki mieszkańca: map, list, reservations, account; facility/[id]
+  (operator)/         wyłącznie ekran skanera (scanner)
+src/api/              client.ts (fetch + JWT + ApiError), types.ts, funkcje endpointów
+src/auth/             kontekst sesji (token w expo-secure-store)
+src/components/ui/    Button, Screen, Loading, ErrorMessage, EmptyState, TextField, theme
+src/features/         logika i komponenty poszczególnych funkcji
+src/mocks/            tymczasowe dane (// MOCK) — usuwane przed demo
+plugins/              lokalny config plugin (http do lokalnego backendu na Androidzie)
+```
+
+Importy z `src` przez alias `@/`, np. `import { api } from '@/api/client'`.
