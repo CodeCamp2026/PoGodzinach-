@@ -1,21 +1,23 @@
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
 
 import type { AccessDirection } from '@/api/types';
-import { Button, ErrorMessage, Loading, colors, fontSize, radius, spacing } from '@/components/ui';
-import { AccessResult } from '@/features/access/AccessResult';
+import { Badge, Button, ErrorMessage, Loading, colors, fontSize, radius, spacing } from '@/components/ui';
 import { startChallengeSession, type SessionState } from '@/features/access/challengeSession';
-import { reasonText } from '@/features/access/reasons';
 
 type Props = {
   facilityId: string;
   direction: AccessDirection;
+  /** Decyzja backendu dla tego kodu — ekran pokazuje ją na pełnym ekranie. */
+  onDecided: (granted: boolean, reason?: string) => void;
   onNext: () => void;
 };
 
-export function QrChallenge({ facilityId, direction, onNext }: Props) {
+const QR_SIZE = 260;
+
+export function QrChallenge({ facilityId, direction, onDecided, onNext }: Props) {
   const [state, setState] = useState<SessionState>({ name: 'loading' });
 
   // Poza ekranem nie odpytujemy i nie wydajemy kodów.
@@ -23,18 +25,9 @@ export function QrChallenge({ facilityId, direction, onNext }: Props) {
     useCallback(() => startChallengeSession({ facilityId, direction }, setState), [facilityId, direction]),
   );
 
-  if (state.name === 'decided') {
-    const exit = direction === 'EXIT';
-    return (
-      <AccessResult
-        tone={state.granted ? (exit ? 'exit' : 'granted') : 'denied'}
-        title={state.granted ? (exit ? 'WYJŚCIE' : 'WEJŚCIE') : 'ODMOWA'}
-        details={state.granted ? [] : [reasonText(state.reason)]}
-        nextLabel="Następna osoba"
-        onNext={onNext}
-      />
-    );
-  }
+  useEffect(() => {
+    if (state.name === 'decided') onDecided(state.granted, state.reason);
+  }, [state, onDecided]);
 
   if (state.name === 'failed') return <ErrorMessage message={state.message} onRetry={onNext} />;
 
@@ -42,17 +35,21 @@ export function QrChallenge({ facilityId, direction, onNext }: Props) {
     return (
       <View style={styles.container}>
         <View style={styles.qrBox} accessible accessibilityLabel="Kod QR dla mieszkańca">
-          <QRCode value={state.payload} size={260} />
+          <QRCode value={state.payload} size={QR_SIZE} color={colors.text} backgroundColor={colors.white} />
         </View>
-        <Text style={styles.hint}>Mieszkaniec skanuje ten kod w swojej aplikacji.</Text>
-        <Text style={styles.countdown}>Ważny jeszcze {state.secondsLeft} s</Text>
+        <Text style={styles.hint}>
+          {direction === 'EXIT' ? 'Mieszkaniec skanuje ten kod przy wyjściu.' : 'Mieszkaniec skanuje ten kod przy wejściu.'}
+        </Text>
+        <View style={styles.badge}>
+          <Badge label={`Kod ważny jeszcze ${state.secondsLeft} s`} tone={state.secondsLeft > 10 ? 'green' : 'gray'} />
+        </View>
         {state.offline && <Text style={styles.warning}>Brak połączenia, ponawiam sprawdzanie…</Text>}
         <Button title="Nowy kod" variant="secondary" onPress={onNext} />
       </View>
     );
   }
 
-  return <Loading text={state.name === 'loading' ? 'Tworzenie kodu…' : 'Sprawdzanie wyniku…'} />;
+  return <Loading text={state.name === 'checking' ? 'Sprawdzanie wyniku…' : 'Tworzenie kodu…'} />;
 }
 
 const styles = StyleSheet.create({
@@ -60,12 +57,12 @@ const styles = StyleSheet.create({
   qrBox: {
     alignSelf: 'center',
     padding: spacing.md,
-    backgroundColor: '#FFFFFF',
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
+    backgroundColor: colors.white,
+    borderRadius: radius.tile,
+    borderWidth: 2,
+    borderColor: colors.green,
   },
-  hint: { fontSize: fontSize.md, color: colors.text, textAlign: 'center' },
-  countdown: { fontSize: fontSize.lg, fontWeight: '700', color: colors.text, textAlign: 'center' },
-  warning: { fontSize: fontSize.sm, color: colors.danger, textAlign: 'center' },
+  hint: { fontSize: fontSize.body, color: colors.text, textAlign: 'center' },
+  badge: { alignItems: 'center' },
+  warning: { fontSize: fontSize.sm, color: colors.redStrong, textAlign: 'center' },
 });
