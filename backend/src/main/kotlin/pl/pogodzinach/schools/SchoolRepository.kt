@@ -90,6 +90,38 @@ class SchoolRepository(private val dataSource: DataSource) {
         }
     }
 
+    fun findByActivationTokenHash(tokenHash: String): School? {
+        val conn = dataSource.connection
+        try {
+            val ps = conn.prepareStatement("SELECT $columns FROM schools WHERE activation_token_hash = ?")
+            ps.setString(1, tokenHash)
+            val rs = ps.executeQuery()
+            return if (rs.next()) mapRow(rs) else null
+        } finally {
+            conn.close()
+        }
+    }
+
+    /**
+     * Atomowo zużywa token aktywacyjny. Zwraca id placówki tylko wtedy, gdy token
+     * istnieje i nie wygasł. Dzięki temu równoczesne żądania nie aktywują konta dwa razy.
+     */
+    fun claimActivationToken(tokenHash: String, now: Instant): UUID? {
+        val conn = dataSource.connection
+        try {
+            val ps = conn.prepareStatement(
+                "UPDATE schools SET activation_token_hash = NULL, activation_token_expires_at = NULL, updated_at = NOW() " +
+                    "WHERE activation_token_hash = ? AND activation_token_expires_at > ? RETURNING id"
+            )
+            ps.setString(1, tokenHash)
+            ps.setTimestamp(2, java.sql.Timestamp.from(now))
+            val rs = ps.executeQuery()
+            return if (rs.next()) rs.getObject("id", UUID::class.java) else null
+        } finally {
+            conn.close()
+        }
+    }
+
     private fun setNullableDouble(ps: java.sql.PreparedStatement, index: Int, value: Double?) {
         if (value != null) ps.setDouble(index, value) else ps.setNull(index, java.sql.Types.DOUBLE)
     }

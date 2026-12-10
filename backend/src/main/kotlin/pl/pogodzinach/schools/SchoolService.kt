@@ -1,5 +1,9 @@
 package pl.pogodzinach.schools
 
+import pl.pogodzinach.auth.AuthService
+import pl.pogodzinach.users.SchoolMembershipRepository
+import pl.pogodzinach.users.User
+import pl.pogodzinach.users.UserRepository
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.time.Instant
@@ -12,7 +16,19 @@ data class GeneratedActivationToken(
     val expiresAt: Instant
 )
 
-class SchoolService(private val schoolRepository: SchoolRepository) {
+sealed class ActivationResult {
+    data class Success(val user: User) : ActivationResult()
+    object InvalidToken : ActivationResult()
+    object ExpiredToken : ActivationResult()
+    object EmailTaken : ActivationResult()
+}
+
+class SchoolService(
+    private val schoolRepository: SchoolRepository,
+    private val userRepository: UserRepository,
+    private val membershipRepository: SchoolMembershipRepository,
+    private val authService: AuthService
+) {
 
     private val secureRandom = SecureRandom()
 
@@ -26,6 +42,47 @@ class SchoolService(private val schoolRepository: SchoolRepository) {
         val expiresAt = Instant.now().plus(ACTIVATION_TOKEN_TTL_HOURS, ChronoUnit.HOURS)
         schoolRepository.setActivationToken(schoolId, hash, expiresAt) ?: return null
         return GeneratedActivationToken(token, expiresAt)
+    }
+
+    /**
+     * Aktywuje konto dyrektora na podstawie jednorazowego tokenu. Token jest
+     * weryfikowany przez hash, sprawdzana jest jego ważność, a następnie jest
+     * atomowo zużywany. Konto dostaje rolę SCHOOL_DIRECTOR i członkostwo DIRECTOR.
+     */
+    fun activateDirector(
+        activationToken: String,
+        email: String,
+        password: String,
+        firstName: String,
+        lastName: String
+    ): ActivationResult {
+        val tokenHash = sha256Hex(activationToken)
+        val school = schoolRepository.findByActivationTokenHash(tokenHash) ?: return ActivationResult.InvalidToken
+
+        val expiresAt = school.activationTokenExpiresAt
+        if (expiresAt == null || !expiresAt.isAfter(Instant.now())) {
+            return ActivationResult.ExpiredToken
+        }
+
+        val normalizedEmail = email.trim()
+        if (userRepository.findByEmail(normalizedEmail) != null) {
+            return ActivationResult.EmailTaken
+        }
+
+        val claimedSchoolId = schoolRepository.claimActivationToken(tokenHash, Instant.now())
+            ?: return ActivationResult.InvalidToken
+
+        val user = userRepository.create(
+            User(
+                email = normalizedEmail,
+                passwordHash = authService.hashPassword(password),
+                firstName = firstName.trim(),
+                lastName = lastName.trim(),
+                systemRole = "SCHOOL_DIRECTOR"
+            )
+        )
+        membershipRepository.create(claimedSchoolId, user.id!!, "DIRECTOR")
+        return ActivationResult.Success(user)
     }
 
     private fun generateRawToken(): String {

@@ -10,6 +10,7 @@ import io.ktor.server.routing.*
 import kotlinx.serialization.json.Json
 import pl.pogodzinach.auth.AuthRouter
 import pl.pogodzinach.auth.AuthService
+import pl.pogodzinach.auth.DirectorActivationRouter
 import pl.pogodzinach.db.DatabaseConfig
 import pl.pogodzinach.db.configureDatabase
 import pl.pogodzinach.error.installErrorHandler
@@ -18,6 +19,7 @@ import pl.pogodzinach.facilities.FacilityRepository
 import pl.pogodzinach.schools.AdminSchoolRouter
 import pl.pogodzinach.schools.SchoolRepository
 import pl.pogodzinach.schools.SchoolService
+import pl.pogodzinach.users.SchoolMembershipRepository
 import pl.pogodzinach.users.UserRepository
 
 fun main() {
@@ -43,12 +45,15 @@ fun Application.module() {
 
     val schoolRepository = SchoolRepository(dataSource)
     val facilityRepository = FacilityRepository(dataSource)
-    val schoolService = SchoolService(schoolRepository)
+    val membershipRepository = SchoolMembershipRepository(dataSource)
+    val schoolService = SchoolService(schoolRepository, userRepository, membershipRepository, authService)
     val adminSchoolRouter = AdminSchoolRouter(authRouter, schoolRepository, schoolService)
     val adminFacilityRouter = AdminFacilityRouter(authRouter, schoolRepository, facilityRepository)
+    val directorActivationRouter = DirectorActivationRouter(schoolService)
 
     routing {
         with(authRouter) { authRoutes() }
+        with(directorActivationRouter) { directorActivationRoutes() }
         with(adminSchoolRouter) { adminSchoolRoutes() }
         with(adminFacilityRouter) { adminFacilityRoutes() }
         get("/health") {

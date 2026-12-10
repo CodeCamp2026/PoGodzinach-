@@ -77,13 +77,13 @@ Pracujemy równolegle w czterech obszarach. Backend Core oraz Reservations & Acc
 | B-012 | Endpointy CRUD placówek dla MOSiR | P0 | Osoba 1 | DONE |
 | B-013 | Endpointy CRUD/dezaktywacji obiektów dla MOSiR | P0 | Osoba 1 | DONE |
 | B-014 | Endpoint generowania jednorazowego tokenu dyrektora | P0 | Osoba 1 | DONE |
-| B-015 | Endpoint aktywacji dyrektora | P0 | Osoba 1 | TODO |
+| B-015 | Endpoint aktywacji dyrektora | P0 | Osoba 1 | DONE |
 
 ## 4. Szkoła i dostępność
 
 | ID | Zadanie | Priorytet | Właściciel | Status |
 |---|---|---|---|---|
-| B-020 | Model `school_memberships` | P0 | Osoba 1 | TODO |
+| B-020 | Model `school_memberships` | P0 | Osoba 1 | DONE |
 | B-021 | Dodawanie i usuwanie operatora wejścia przez dyrektora | P0 | Osoba 1 | TODO |
 | B-022 | Model `availability_slots` z dwoma statusami | P0 | Osoba 1 | TODO |
 | B-023 | Walidacja kroku 30 minut | P0 | Osoba 1 | TODO |
