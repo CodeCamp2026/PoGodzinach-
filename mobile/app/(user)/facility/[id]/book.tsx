@@ -4,8 +4,8 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { ApiError } from '@/api/client';
 import { getAvailability } from '@/api/facilities';
-import { createReservation, getMyReservations } from '@/api/reservations';
-import type { AvailabilitySlot, Reservation } from '@/api/types';
+import { createReservation } from '@/api/reservations';
+import type { FacilityAvailability } from '@/api/types';
 import {
   Button,
   EmptyState,
@@ -49,8 +49,7 @@ export default function BookScreen() {
   }, []);
 
   const [dayIndex, setDayIndex] = useState(0);
-  const [availability, setAvailability] = useState<AvailabilitySlot[]>([]);
-  const [myReservations, setMyReservations] = useState<Reservation[]>([]);
+  const [availability, setAvailability] = useState<FacilityAvailability>({ slots: [], busy: [] });
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -67,12 +66,7 @@ export default function BookScreen() {
     setLoading(true);
     setLoadError(null);
     try {
-      const [slots, mine] = await Promise.all([
-        getAvailability(id, toLocalIso(day), toLocalIso(addDays(day, 1))),
-        getMyReservations(),
-      ]);
-      setAvailability(slots);
-      setMyReservations(mine.filter((r) => r.facilityId === id));
+      setAvailability(await getAvailability(id, toLocalIso(day), toLocalIso(addDays(day, 1))));
     } catch (e) {
       setLoadError(errorMessage(e));
     } finally {
@@ -85,7 +79,10 @@ export default function BookScreen() {
     load();
   }, [load]);
 
-  const slots = useMemo(() => buildDaySlots(availability, myReservations, day), [availability, myReservations, day]);
+  const slots = useMemo(
+    () => buildDaySlots(availability.slots, availability.busy, day),
+    [availability, day],
+  );
 
   function clearSelection() {
     setStartIndex(null);
