@@ -1,5 +1,5 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, type TextStyle, type ViewStyle } from 'react-native';
 
 import { ApiError } from '@/api/client';
@@ -86,6 +86,10 @@ export default function BookScreen() {
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   const day = days[dayIndex];
+  // Szybkie przełączanie dni: tylko najnowsza odpowiedź może ustawić siatkę.
+  const requestId = useRef(0);
+  // Blokada podwójnego „Zarezerwuj” zanim stan `submitting` zdąży się wyrenderować.
+  const submittingRef = useRef(false);
 
   // Nazwa i pojemność obiektu tylko do nagłówka i limitu licznika — błąd nie blokuje rezerwacji.
   useEffect(() => {
@@ -95,19 +99,22 @@ export default function BookScreen() {
   }, [id]);
 
   const load = useCallback(async () => {
+    const current = ++requestId.current;
     setLoading(true);
     setLoadError(null);
     try {
-      setAvailability(await getAvailability(id, toLocalIso(day), toLocalIso(addDays(day, 1))));
+      const result = await getAvailability(id, toLocalIso(day), toLocalIso(addDays(day, 1)));
+      if (current === requestId.current) setAvailability(result);
     } catch (e) {
-      setLoadError(errorMessage(e));
+      if (current === requestId.current) setLoadError(errorMessage(e));
     } finally {
-      setLoading(false);
+      if (current === requestId.current) setLoading(false);
     }
   }, [id, day]);
 
   useEffect(() => {
     clearSelection();
+    setAvailability({ slots: [], busy: [] });
     load();
   }, [load]);
 
@@ -137,7 +144,15 @@ export default function BookScreen() {
   const lastSelected = endIndex ?? startIndex;
 
   async function handleSubmit() {
-    if (!selectionValid || startIndex === null || endIndex === null) return;
+    if (submittingRef.current || !selectionValid || startIndex === null || endIndex === null) return;
+    // Siatka liczy „teraz” przy załadowaniu — termin mógł się w międzyczasie rozpocząć.
+    if (slots[startIndex].start <= new Date()) {
+      setSubmitError('Ten termin już się rozpoczął. Wybierz inny.');
+      clearSelection();
+      load();
+      return;
+    }
+    submittingRef.current = true;
     setSubmitting(true);
     setSubmitError(null);
     try {
@@ -157,6 +172,7 @@ export default function BookScreen() {
         load();
       }
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   }
