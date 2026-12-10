@@ -91,4 +91,8 @@ export const layout = {
   tabIconSize: 28,
   iconTile: 44,
   iconInTile: 30,
+  // Pełnoekranowy wynik wejścia (OperatorWynik): kółko z ikoną i szerokość tekstu.
+  resultRing: 132,
+  resultIcon: 72,
+  resultTextWidth: 300,
 } as const;

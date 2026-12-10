@@ -2,7 +2,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
-import { Button, colors, fontSize, radius, spacing } from '@/components/ui';
+import { Button, colors, fontSize, layout, radius, spacing } from '@/components/ui';
 
 type Tone = 'granted' | 'exit' | 'denied';
 
@@ -26,9 +26,9 @@ const LOOK: Record<Tone, { bg: string; fg: string; ringOpacity: number; icon: st
   denied: { bg: colors.redStrong, fg: colors.white, ringOpacity: 0.18, icon: 'M6 6l12 12M18 6L6 18' },
 };
 
-const ICON_RING = 132;
-const ICON_SIZE = 72;
-const TEXT_WIDTH = 300;
+const ICON_RING = layout.resultRing;
+const ICON_SIZE = layout.resultIcon;
+const TEXT_WIDTH = layout.resultTextWidth;
 
 /** Pełnoekranowy wynik — decyzja zawsze pochodzi z backendu. */
 export function AccessResult({ tone, title, details = [], nextLabel, onNext }: Props) {
