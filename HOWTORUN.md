@@ -14,7 +14,7 @@ oraz skanujesz kod QR za pomocą telefonu
 
 ## Odpalenie backendu oraz strony urzędowej
 
-> [!INFO]
+> [!IMPORTANT]
 > Do odpalenia backendu wymagane będzie posiadanie działjącego `dockera` oraz odpalonego `dockerd`
 
 Następnie po podłączeniu telefonu. Odpalamy backend za pomocą komendy uruchamianej w systemie `wsl` na systemie `Ubuntu-26-04`:
@@ -24,7 +24,7 @@ Następnie po podłączeniu telefonu. Odpalamy backend za pomocą komendy urucha
 
 ## Odpalanie aplikacji mobilnej
 
-> [!INFO]
+> [!IMPORTANT]
 > Do odpalenia aplikacji mobilnej będzie wymagany `Node.js 20` lub nowszej
 
 Do odpalenia aplikacji mobilnej trzeba na systemie `Windows` w wersji nowszej niż `Windows NT 7`:
