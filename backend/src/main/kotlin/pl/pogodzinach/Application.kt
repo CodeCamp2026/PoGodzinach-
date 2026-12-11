@@ -49,10 +49,21 @@ import pl.pogodzinach.stats.StatsService
 import pl.pogodzinach.users.UserRepository
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import com.zaxxer.hikari.HikariDataSource
 
 fun main() {
+    if (System.getenv("DB_MIGRATE_ONLY").equals("true", ignoreCase = true)) {
+        (configureDatabase(databaseConfig()) as? HikariDataSource)?.close()
+        return
+    }
     embeddedServer(Netty, port = 8080, module = Application::module).start(wait = true)
 }
+
+private fun databaseConfig() = DatabaseConfig(
+    url = System.getenv("DATABASE_URL") ?: "jdbc:postgresql://localhost:5433/pogodzinach",
+    username = System.getenv("DATABASE_USERNAME") ?: "pogodzinach",
+    password = System.getenv("DATABASE_PASSWORD") ?: "pogodzinach"
+)
 
 fun Application.module() {
     install(CORS) {
@@ -77,12 +88,7 @@ fun Application.module() {
     }
     installErrorHandler()
 
-    val dbConfig = DatabaseConfig(
-        url = System.getenv("DATABASE_URL") ?: "jdbc:postgresql://localhost:5433/pogodzinach",
-        username = System.getenv("DATABASE_USERNAME") ?: "pogodzinach",
-        password = System.getenv("DATABASE_PASSWORD") ?: "pogodzinach"
-    )
-    val dataSource = configureDatabase(dbConfig)
+    val dataSource = configureDatabase(databaseConfig())
 
     val userRepository = UserRepository(dataSource)
     val membershipRepository = SchoolMembershipRepository(dataSource)

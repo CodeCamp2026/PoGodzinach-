@@ -16,10 +16,14 @@ docker compose up -d postgres backend
 curl http://localhost:8080/health
 ```
 
-Backend automatycznie wykonuje migracje Flyway. PostgreSQL jest dostępny z hosta pod `localhost:5433`;
-backend w Compose łączy się z usługą `postgres` wewnątrz sieci Compose.
+Compose najpierw czeka na PostgreSQL, wykonuje migracje Flyway w jednorazowym kontenerze,
+następnie importuje seed Lublina i dopiero wtedy uruchamia backend. PostgreSQL jest dostępny
+z hosta pod `localhost:5433`; backend w Compose łączy się z usługą `postgres` wewnątrz sieci Compose.
+Migracje są też sprawdzane przy normalnym starcie backendu.
 
-Katalog danych demonstracyjnych z Lublina oraz cztery konta demo zaimportuj ręcznie tylko do lokalnej/testowej bazy:
+Seed jest automatyczny wyłącznie w lokalnym Compose i przeznaczony do bazy developerskiej/testowej.
+Przy uruchamianiu backendu przez Gradle użyj `./start.sh --gradle`; skrypt wykona ten sam etap seedowania.
+Jeśli chcesz ręcznie ponowić import w lokalnej/testowej bazie:
 
 ```bash
 docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U pogodzinach -d pogodzinach \

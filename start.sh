@@ -82,6 +82,11 @@ if [[ "$db_ready" -ne 1 ]]; then
   fail "PostgreSQL nie wystartował w 60 s. Sprawdź: docker compose logs $DB_SERVICE"
 fi
 
+if [[ "$BACKEND_MODE" == "gradle" ]]; then
+  log "Wykonuję migracje i idempotentny seed Lublina przed backendem..."
+  docker compose run --rm seed-lublin
+fi
+
 # --- Swagger UI ---
 log "Uruchamiam Swagger UI (docker compose)..."
 if ! docker compose up -d swagger-ui; then
