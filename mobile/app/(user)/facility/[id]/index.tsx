@@ -1,5 +1,5 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
@@ -18,7 +18,8 @@ import {
   Screen,
   spacing,
 } from '@/components/ui';
-import { FacilityPin, MapLibre, MapUnavailableNote, facilityLngLat, useGrayMapStyle } from '@/features/facilities/mapShared';
+import { facilityLatLng, facilityMarkers } from '@/features/facilities/mapShared';
+import { OsmMap } from '@/features/facilities/OsmMap';
 import { openOnce } from '@/features/facilities/openOnce';
 import { facilityTypeLabel } from '@/features/facilities/typeLabels';
 
@@ -53,7 +54,7 @@ export default function FacilityDetailsScreen() {
         <ErrorMessage message={error ?? 'Nie znaleziono obiektu.'} onRetry={load} />
       ) : (
         <>
-          {MapLibre ? <MiniMap facility={facility} /> : <MapUnavailableNote />}
+          <MiniMap facility={facility} />
 
           <View style={styles.title}>
             <Text style={styles.name}>{facility.name}</Text>
@@ -95,34 +96,16 @@ export default function FacilityDetailsScreen() {
   );
 }
 
-/** Minimapa 150 px z jedną pinezką; bez przesuwania i zoomu. */
+/** Minimapa 150 px z jedną pinezką; bez przesuwania i zoomu. Obiekt bez współrzędnych — bez minimapy. */
 function MiniMap({ facility }: { facility: Facility }) {
-  const mapStyle = useGrayMapStyle();
-  const lngLat = facilityLngLat(facility);
-  if (!MapLibre || !lngLat) return null;
-  const { Map, Camera, Marker } = MapLibre;
+  const point = facilityLatLng(facility);
+  const markers = useMemo(() => facilityMarkers([facility]), [facility]);
+  const view = useMemo(() => (point ? { center: point, zoom: 15 } : null), [point?.lat, point?.lng]);
+  if (!point) return null;
 
   return (
     <View style={styles.mapBox} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      {mapStyle && (
-        <Map
-          style={styles.map}
-          mapStyle={mapStyle}
-          attribution={false}
-          logo={false}
-          compass={false}
-          dragPan={false}
-          touchZoom={false}
-          doubleTapZoom={false}
-          touchRotate={false}
-          touchPitch={false}
-        >
-          <Camera initialViewState={{ center: lngLat, zoom: 15 }} />
-          <Marker lngLat={lngLat} anchor="center">
-            <FacilityPin type={facility.type} selected />
-          </Marker>
-        </Map>
-      )}
+      <OsmMap markers={markers} selectedId={facility.id} view={view} interactive={false} />
     </View>
   );
 }
@@ -137,7 +120,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.mapBg,
     overflow: 'hidden',
   },
-  map: { flex: 1 },
   title: { gap: 6 },
   school: { fontSize: fontSize.body, color: colors.textMuted },
   name: { fontSize: fontSize.xl, fontWeight: '700', letterSpacing: -0.5, color: colors.text },

@@ -2,7 +2,7 @@
 
 Expo SDK 58 + React Native + TypeScript + expo-router. Mieszkańcy: mapa, rezerwacje, kod QR. Operator wejścia: kod QR dla mieszkańca albo odczyt NFC.
 
-Mapa (MapLibre) wymaga dev builda. W Expo Go działa wszystko poza mapą (zamiast niej komunikat; lista obiektów działa). Wejście i wyjście: pracownik pokazuje jednorazowy kod QR (60 s), mieszkaniec go skanuje. Na Androidzie z dev buildem także NFC (patrz niżej).
+Mapa: OpenStreetMap (Leaflet w `react-native-webview`, kafelki tile.openstreetmap.org) — działa w Expo Go i w dev buildzie, bez klucza API; telefon potrzebuje internetu. Wejście i wyjście: pracownik pokazuje jednorazowy kod QR (60 s), mieszkaniec go skanuje. Na Androidzie z dev buildem także NFC (patrz niżej).
 
 ## NFC (tylko Android, tylko zbudowana aplikacja)
 
@@ -46,7 +46,7 @@ scripts\start-two-androids.cmd         # Windows
 Skrypt (`scripts/two-androids.mjs`) za każdym razem:
 1. bierze dwa różne, autoryzowane telefony (ten sam telefon po USB i Wi-Fi liczy raz),
 2. sprawdza backend `http://127.0.0.1:8080/health`,
-3. buduje dev build z MapLibre, jeśli go brak (`mobile/android`, `assembleDebug` dla ABI telefonów; pierwszy raz 5–20 min),
+3. buduje dev build, jeśli go brak (`mobile/android`, `assembleDebug` dla ABI telefonów; pierwszy raz 5–20 min),
 4. instaluje ten sam APK na obu telefonach,
 5. ustawia `adb reverse` dla Metro i backendu — aplikacja łączy się z `http://localhost:8080`,
    więc **nie trzeba IP laptopa ani reguł zapory**, a stare IP z `mobile/.env` jest ignorowane,
@@ -103,7 +103,7 @@ Po zmianie `.env` zrestartuj `npx expo start` (z opcją `-c`, żeby wyczyścić 
 
 ## Expo Go (bez builda — najprostsze)
 
-Działa na Androidzie i iPhonie z aplikacją **Expo Go** ze sklepu (wersja dla SDK 58). Mapa (MapLibre) to moduł natywny spoza Expo Go — w Expo Go zamiast mapy jest komunikat, reszta aplikacji działa: logowanie, lista i szczegóły obiektów, rezerwacje, wejście kodem QR (bez NFC).
+Działa na Androidzie i iPhonie z aplikacją **Expo Go** ze sklepu (wersja dla SDK 58). Działa też mapa (OpenStreetMap) i reszta aplikacji: logowanie, lista i szczegóły obiektów, rezerwacje, wejście kodem QR (bez NFC).
 
 1. Laptop i telefon w tej samej sieci Wi-Fi, `mobile/.env` ustawiony.
 2. Na laptopie:

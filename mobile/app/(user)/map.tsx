@@ -1,32 +1,14 @@
-import type { CameraRef, InitialViewState } from '@maplibre/maplibre-react-native';
 import * as Location from 'expo-location';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import type { Facility, FacilityType } from '@/api/types';
-import {
-  Badge,
-  Button,
-  colors,
-  EmptyState,
-  ErrorMessage,
-  FacilityIcon,
-  fontSize,
-  Loading,
-  radius,
-  spacing,
-} from '@/components/ui';
+import { Badge, Button, colors, ErrorMessage, FacilityIcon, fontSize, Loading, radius, spacing } from '@/components/ui';
 import { FacilityCard, facilityPlace } from '@/features/facilities/FacilityCard';
-import {
-  FacilityPin,
-  initialMapView,
-  MapAttribution,
-  MapLibre,
-  MapUnavailableNote,
-  facilityLngLat,
-  useGrayMapStyle,
-} from '@/features/facilities/mapShared';
+import { facilityMarkers, initialMapView } from '@/features/facilities/mapShared';
+import type { OsmView } from '@/features/facilities/osmMapHtml';
+import { OsmMap, type OsmMapHandle } from '@/features/facilities/OsmMap';
 import { openOnce } from '@/features/facilities/openOnce';
 import { TypeFilterChips } from '@/features/facilities/TypeFilterChips';
 import { useFacilities } from '@/features/facilities/useFacilities';
@@ -40,7 +22,7 @@ export default function MapScreen() {
   const { facilities, loading, error, retry } = useFacilities(type);
 
   const props: ViewProps = { type, setType, facilities, loading, error, retry };
-  return MapLibre ? <FacilityMap {...props} /> : <ListFallback {...props} />;
+  return <FacilityMap {...props} />;
 }
 
 type ViewProps = {
@@ -52,38 +34,13 @@ type ViewProps = {
   retry: () => void;
 };
 
-/** Expo Go (brak modułu natywnego MapLibre): chipy + lista obiektów w tym samym stylu. */
-function ListFallback({ type, setType, facilities, loading, error, retry }: ViewProps) {
-  return (
-    <View style={styles.fallback}>
-      <TypeFilterChips value={type} onChange={setType} />
-      <View style={styles.fallbackBody}>
-        <MapUnavailableNote />
-        {loading ? (
-          <Loading text="Ładowanie obiektów…" />
-        ) : error ? (
-          <ErrorMessage message={error} onRetry={retry} />
-        ) : (
-          <FlatList
-            data={facilities}
-            keyExtractor={(item) => item.id}
-            renderItem={({ item }) => <FacilityCard facility={item} onPress={() => openFacility(item.id)} />}
-            contentContainerStyle={facilities.length === 0 ? styles.emptyList : styles.list}
-            ListEmptyComponent={<EmptyState title={type ? 'Brak obiektów tego typu' : 'Brak obiektów do wyświetlenia'} />}
-          />
-        )}
-      </View>
-    </View>
-  );
-}
-
 function FacilityMap({ type, setType, facilities, loading, error, retry }: ViewProps) {
-  const mapStyle = useGrayMapStyle();
-  const cameraRef = useRef<CameraRef>(null);
+  const mapRef = useRef<OsmMapHandle>(null);
   const [selected, setSelected] = useState<Facility | null>(null);
-  const [hasLocation, setHasLocation] = useState(false);
+  const [userPos, setUserPos] = useState<{ lat: number; lng: number } | null>(null);
   // Kadr ustalany raz, po pierwszym pobraniu obiektów — wszystkie pinezki widoczne od startu.
-  const [initialView, setInitialView] = useState<InitialViewState | null>(null);
+  const [initialView, setInitialView] = useState<OsmView | null>(null);
+  const markers = useMemo(() => facilityMarkers(facilities), [facilities]);
 
   // Tylko po udanym pobraniu — po błędzie i „Spróbuj ponownie” kadr nadal obejmie obiekty.
   useEffect(() => {
@@ -108,10 +65,10 @@ function FacilityMap({ type, setType, facilities, loading, error, retry }: ViewP
         if (userAction) Alert.alert('Brak dostępu do lokalizacji', 'Włącz lokalizację dla aplikacji w ustawieniach telefonu.');
         return;
       }
-      setHasLocation(true);
-      if (!userAction) return;
       const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-      cameraRef.current?.easeTo({ center: [position.coords.longitude, position.coords.latitude], zoom: 14, duration: 800 });
+      const pos = { lat: position.coords.latitude, lng: position.coords.longitude };
+      setUserPos(pos);
+      if (userAction) mapRef.current?.flyTo(pos.lat, pos.lng, 14);
     } catch {
       if (userAction) Alert.alert('Nie udało się ustalić lokalizacji', 'Spróbuj ponownie za chwilę.');
     }
@@ -121,41 +78,24 @@ function FacilityMap({ type, setType, facilities, loading, error, retry }: ViewP
     locate(false);
   }, [locate]);
 
-  if (!MapLibre) return null;
-  const { Map, Camera, Marker, UserLocation } = MapLibre;
-
   return (
     <View style={styles.container}>
-      {mapStyle && initialView ? (
-        <Map style={styles.map} mapStyle={mapStyle} attribution={false} logo={false} compass={false}>
-          <Camera ref={cameraRef} initialViewState={initialView} />
-          {hasLocation && <UserLocation />}
-          {facilities.map((facility) => {
-            const lngLat = facilityLngLat(facility);
-            if (!lngLat) return null; // Obiekt bez współrzędnych jest tylko na liście.
-            const isSelected = selected?.id === facility.id;
-            return (
-              <Marker
-                key={facility.id}
-                id={facility.id}
-                lngLat={lngLat}
-                anchor="center"
-                onPress={() => setSelected(isSelected ? null : facility)}
-              >
-                <FacilityPin type={facility.type} selected={isSelected} />
-              </Marker>
-            );
-          })}
-        </Map>
-      ) : (
-        <View style={styles.map} />
-      )}
+      <OsmMap
+        ref={mapRef}
+        style={styles.map}
+        markers={markers}
+        selectedId={selected?.id ?? null}
+        view={initialView}
+        user={userPos}
+        onSelect={(id) => setSelected((current) => (current?.id === id ? null : (facilities.find((f) => f.id === id) ?? null)))}
+        onTapMap={() => setSelected(null)}
+      />
 
       <View style={styles.chips}>
         <TypeFilterChips value={type} onChange={setType} />
       </View>
 
-      {(loading || !mapStyle || (!initialView && !error)) && (
+      {(loading || (!initialView && !error)) && (
         <View style={styles.overlay} pointerEvents="none">
           <Loading text="Ładowanie mapy…" />
         </View>
@@ -185,10 +125,6 @@ function FacilityMap({ type, setType, facilities, loading, error, retry }: ViewP
       )}
 
       {showCard && selected && <SelectedCard facility={selected} />}
-
-      <View style={styles.attribution} pointerEvents="none">
-        <MapAttribution />
-      </View>
     </View>
   );
 }
@@ -265,9 +201,4 @@ const styles = StyleSheet.create({
   name: { fontSize: fontSize.subtitle, fontWeight: '700', color: colors.text },
   place: { fontSize: fontSize.chip, color: colors.textMuted },
   info: { fontSize: fontSize.body, color: colors.textMuted, textAlign: 'center' },
-  attribution: { position: 'absolute', left: spacing.sm, bottom: 6 },
-  fallback: { flex: 1, backgroundColor: colors.bg, paddingTop: 12 },
-  fallbackBody: { flex: 1, padding: spacing.md, gap: spacing.md },
-  list: { gap: 10, paddingBottom: spacing.md },
-  emptyList: { flexGrow: 1 },
 });

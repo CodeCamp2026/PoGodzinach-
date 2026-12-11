@@ -46,7 +46,6 @@
           "locationWhenInUsePermission": "Aplikacja używa lokalizacji, aby pokazać obiekty sportowe w pobliżu."
         }
       ],
-      "@maplibre/maplibre-react-native",
       "./plugins/withCleartextTraffic",
       "expo-font"
     ],

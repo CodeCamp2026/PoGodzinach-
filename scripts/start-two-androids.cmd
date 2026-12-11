@@ -25,6 +25,19 @@ where npx >nul 2>nul || (
   exit /b 1
 )
 
+rem Nowe zaleznosci po git pull, np. mapa OSM: react-native-webview.
+if not exist "%MOBILE%\node_modules\react-native-webview\package.json" (
+  echo Instaluje zaleznosci aplikacji mobilnej - npm install...
+  pushd "%MOBILE%"
+  call npm install --no-audit --no-fund
+  if errorlevel 1 (
+    popd
+    echo Blad: npm install w katalogu mobile nie powiodl sie.
+    exit /b 1
+  )
+  popd
+)
+
 rem Wszystkie autoryzowane urzadzenia z "adb devices" - stan dokladnie "device".
 set "DEVICES="
 set "DEVICE_COUNT=0"
