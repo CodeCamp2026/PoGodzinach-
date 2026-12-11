@@ -1,5 +1,6 @@
--- Katalog informacyjny Lublina z przekazanego researchu; uruchamiać ręcznie tylko w lokalnym/dev DB.
+-- Katalog informacyjny Lublina z przekazanego researchu; tylko lokalna/dev/testowa baza.
 -- Nie importuje wolnych terminów ani rezerwacji. Wszystkie rekordy katalogowe są oznaczone UNVERIFIED.
+-- Konta demo są w osobnym pliku lublin-demo-accounts.sql (ładowanym tylko po jawnym SEED_DEMO_ACCOUNTS=true).
 BEGIN;
 CREATE TEMP TABLE seed_schools (source_key text, name text, address text, latitude double precision, longitude double precision, contact_phone text, contact_email text, source_note text, source_as_of date) ON COMMIT DROP;
 INSERT INTO seed_schools VALUES
@@ -204,13 +205,4 @@ INSERT INTO seed_facilities VALUES
   ('ORLIK_ZSOW', 'ZSOW', 'Kompleks Orlik', 'PITCH', 'Lwowska 11', 'Lwowska 11', 51.254737, 22.580557, 'Kompleks z historycznej sieci Orlik 2012; Lwowska 11; informacje o udostępnianiu dotyczą wakacji 2025: 16–20 codziennie, wyjątek 15.08 [S03]. Warunki i dostępność wymagają potwierdzenia.', DATE '2026-12-10');
 WITH candidates AS (SELECT f.id, seed.source_key, row_number() OVER (PARTITION BY seed.source_key ORDER BY f.id) AS rn FROM seed_facilities seed JOIN schools s ON s.source_key = seed.school_source_key JOIN facilities f ON f.school_id = s.id AND f.source_key IS NULL AND f.type = seed.type AND lower(trim(f.name)) = lower(trim(seed.name))) UPDATE facilities f SET source_key = c.source_key FROM candidates c WHERE f.id = c.id AND c.rn = 1 AND NOT EXISTS (SELECT 1 FROM facilities used WHERE used.source_key = c.source_key);
 INSERT INTO facilities (source_key, school_id, name, type, description, address, latitude, longitude, source_note, source_as_of, verification_status) SELECT seed.source_key, s.id, seed.name, seed.type, seed.description || E'\n\nKatalog informacyjny; wolne terminy nie zostały potwierdzone.', seed.address, seed.latitude, seed.longitude, seed.source_note, seed.source_as_of, 'UNVERIFIED' FROM seed_facilities seed JOIN schools s ON s.source_key = seed.school_source_key ON CONFLICT (source_key) WHERE source_key IS NOT NULL DO UPDATE SET school_id = EXCLUDED.school_id, name = EXCLUDED.name, type = EXCLUDED.type, description = EXCLUDED.description, address = EXCLUDED.address, latitude = EXCLUDED.latitude, longitude = EXCLUDED.longitude, source_note = EXCLUDED.source_note, source_as_of = EXCLUDED.source_as_of, verification_status = 'UNVERIFIED';
--- Demo accounts mirror existing panel accounts. Password stored as PBKDF2 hash only.
-CREATE TEMP TABLE seed_demo_users (email text, password_hash text, first_name text, last_name text, system_role text) ON COMMIT DROP;
-INSERT INTO seed_demo_users VALUES
-  ('mosir@demo.pl', '10000:07f96c376cf50c36129a86e42cf5eca2:81185e66d1f08638a47379b9c9c3b15932e24f5c469aebda8b3c894698e4bab5', 'Marta', 'Admin', 'MOSIR_ADMIN'),
-  ('dyrektor@demo.pl', '10000:30076db77ad046335f67f49a1290521b:c61a5da63145351f59b38fa87487bf633be571dd5d8f840fa10d7bdf5e49cc20', 'Jan', 'Kowalski', 'SCHOOL_DIRECTOR'),
-  ('operator@demo.pl', '10000:618afcba29471ece32ed9b483f257fcd:a7f993294a5bde77e2de9317fcb6c468efa6159cac2846e32bc9440e5687b643', 'Piotr', 'Wiśniewski', 'SCHOOL_OPERATOR'),
-  ('anna@demo.pl', '10000:f125dc87756c2a1460c98bd698b32938:9029bf40b2e1dbb65549c09b80c31c8234e33a33eb1ece78badfbfa8b0605acf', 'Anna', 'Nowak', 'USER');
-INSERT INTO users (email, password_hash, first_name, last_name, system_role) SELECT email, password_hash, first_name, last_name, system_role FROM seed_demo_users ON CONFLICT (email) DO UPDATE SET password_hash = EXCLUDED.password_hash, first_name = EXCLUDED.first_name, last_name = EXCLUDED.last_name, system_role = EXCLUDED.system_role, updated_at = NOW();
-INSERT INTO school_memberships (school_id, user_id, role) SELECT s.id, u.id, member.role FROM (VALUES ('dyrektor@demo.pl', 'DIRECTOR'), ('operator@demo.pl', 'OPERATOR')) AS member(email, role) JOIN users u ON u.email = member.email JOIN schools s ON s.source_key = 'SP10' ON CONFLICT (school_id, user_id) DO UPDATE SET role = EXCLUDED.role;
 COMMIT;

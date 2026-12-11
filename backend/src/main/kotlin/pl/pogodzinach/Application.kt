@@ -50,6 +50,7 @@ import pl.pogodzinach.users.UserRepository
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import com.zaxxer.hikari.HikariDataSource
+import pl.pogodzinach.db.DemoAccountGuard
 
 fun main() {
     if (System.getenv("DB_MIGRATE_ONLY").equals("true", ignoreCase = true)) {
@@ -91,6 +92,7 @@ fun Application.module() {
     installErrorHandler()
 
     val dataSource = configureDatabase(databaseConfig())
+    DemoAccountGuard.check(dataSource)
 
     val userRepository = UserRepository(dataSource)
     val membershipRepository = SchoolMembershipRepository(dataSource)

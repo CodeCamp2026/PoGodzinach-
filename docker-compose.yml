@@ -41,9 +41,21 @@ services:
       PGUSER: pogodzinach
       PGPASSWORD: pogodzinach
       PGDATABASE: pogodzinach
+      # Konta demo (hasło demo1234) tylko po jawnym włączeniu; ./start.sh ustawia true lokalnie.
+      SEED_DEMO_ACCOUNTS: ${SEED_DEMO_ACCOUNTS:-false}
     volumes:
-      - ./backend/src/main/resources/db/seed/lublin-demo.sql:/seed/lublin-demo.sql:ro
-    command: ["psql", "-v", "ON_ERROR_STOP=1", "-f", "/seed/lublin-demo.sql"]
+      - ./backend/src/main/resources/db/seed:/seed:ro
+    command:
+      - sh
+      - -ec
+      - |
+        psql -v ON_ERROR_STOP=1 -f /seed/lublin-demo.sql
+        if [ "$$SEED_DEMO_ACCOUNTS" = "true" ]; then
+          echo "seed: konta demo (SEED_DEMO_ACCOUNTS=true)"
+          psql -v ON_ERROR_STOP=1 -f /seed/lublin-demo-accounts.sql
+        else
+          echo "seed: pomijam konta demo (SEED_DEMO_ACCOUNTS!=true)"
+        fi
 
   backend:
     build:

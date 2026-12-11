@@ -28,11 +28,18 @@ Jeśli chcesz ręcznie ponowić import w lokalnej/testowej bazie:
 ```bash
 docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U pogodzinach -d pogodzinach \
   < backend/src/main/resources/db/seed/lublin-demo.sql
+# konta demo (tylko lokalnie):
+docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U pogodzinach -d pogodzinach \
+  < backend/src/main/resources/db/seed/lublin-demo-accounts.sql
 ```
 
 Import jest idempotentny po kluczach źródłowych. Dodaje 74 lokalizacje kampusów i 121 obiektów sportowych.
 Nie tworzy dostępnych terminów ani rezerwacji: opublikowane harmonogramy szkolne i historyczne wakacyjne
 nie są potwierdzeniem dostępności dla mieszkańców.
+
+Konta demo są w osobnym pliku `lublin-demo-accounts.sql`. Compose ładuje je tylko przy
+`SEED_DEMO_ACCOUNTS=true` (domyślnie `false`); `./start.sh` ustawia `true`, bo jest skryptem developerskim.
+Z `APP_ENV=production` backend nie wystartuje, jeśli konta demo są w bazie.
 
 Konta demo mają wspólne hasło `demo1234`:
 

@@ -12,6 +12,9 @@ DB_NAME="${POSTGRES_DB:-pogodzinach}"
 BACKEND_URL="http://localhost:8080"
 BACKEND_MODE="gradle"
 MOBILE_SCRIPT="start"
+# Skrypt jest wyłącznie developerski: lokalnie wgrywamy też konta demo (hasło demo1234).
+# Compose bez tej zmiennej ich nie tworzy. Wyłączenie: SEED_DEMO_ACCOUNTS=false ./start.sh
+export SEED_DEMO_ACCOUNTS="${SEED_DEMO_ACCOUNTS:-true}"
 CHILD_PIDS=()
 
 log() { printf '\033[1;34m[start]\033[0m %s\n' "$*"; }
@@ -86,7 +89,7 @@ if [[ "$db_ready" -ne 1 ]]; then
 fi
 
 if [[ "$BACKEND_MODE" == "gradle" ]]; then
-  log "Wykonuję migracje i idempotentny seed Lublina przed backendem..."
+  log "Wykonuję migracje i idempotentny seed Lublina przed backendem (konta demo: $SEED_DEMO_ACCOUNTS)..."
   docker compose run --rm seed-lublin
 fi
 
