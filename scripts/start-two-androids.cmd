@@ -1,7 +1,7 @@
 @echo off
 setlocal EnableExtensions EnableDelayedExpansion
 
-rem Start one Expo Go/Metro session on the first two unique, authorized devices.
+rem Start one Expo Go/Metro session on every authorized device from adb devices.
 rem Usage: scripts\start-two-androids.cmd <laptop-ip>
 
 set "ROOT=%~dp0.."
@@ -25,37 +25,45 @@ where npx >nul 2>nul || (
   exit /b 1
 )
 
-rem Pobierz tylko autoryzowane urzadzenia i odfiltruj zdublowane polaczenia tego samego telefonu.
+rem Wszystkie autoryzowane urzadzenia z "adb devices" - stan dokladnie "device".
+set "DEVICES="
 set "DEVICE_COUNT=0"
 for /f "skip=1 tokens=1,2" %%A in ('adb devices') do (
-  if /i "%%B"=="device" call :ADD_DEVICE "%%A"
+  if /i "%%B"=="device" (
+    set "DEVICES=!DEVICES! %%A"
+    set /a DEVICE_COUNT+=1 >nul
+  )
 )
 
-if !DEVICE_COUNT! LSS 2 (
-  echo Blad: wykryto tylko !DEVICE_COUNT! rozne, autoryzowane urzadzenia, wymagane sa dwa.
-  echo Sprawdz liste:
+if !DEVICE_COUNT! EQU 0 (
+  echo Blad: brak autoryzowanych urzadzen w adb devices.
   adb devices -l
-  echo Sparuj go: adb pair IP:PORT, potem polacz: adb connect IP:PORT
+  echo Sparuj telefon: adb pair IP:PORT, potem polacz: adb connect IP:PORT
   echo Na kazdym telefonie zaakceptuj komunikat debugowania USB/Wi-Fi.
   exit /b 1
 )
 
-echo Uzywam dwoch telefonow:
-echo Pracownik: !DEVICE1!
-echo Uzytkownik: !DEVICE2!
-
-rem Wymagaj Expo Go na obu telefonach; nie kieruj ich do dev builda.
-for %%D in ("!DEVICE1!" "!DEVICE2!") do (
-  adb -s %%~D shell pm path host.exp.exponent >nul 2>nul
+rem Expo Go jest wymagane; telefon bez Expo Go pomijamy i otwieramy na nim Google Play.
+set "READY="
+set "READY_COUNT=0"
+for %%D in (!DEVICES!) do (
+  adb -s %%D shell pm path host.exp.exponent >nul 2>nul
   if errorlevel 1 (
-    echo Blad: brak Expo Go na %%~D. Otwieram Google Play.
-    adb -s %%~D shell am start -a android.intent.action.VIEW -d "https://play.google.com/store/apps/details?id=host.exp.exponent"
-    echo Zainstaluj Expo Go na obu telefonach i uruchom skrypt ponownie.
-    exit /b 1
+    echo Pomijam %%D: brak Expo Go. Otwieram Google Play.
+    adb -s %%D shell am start -a android.intent.action.VIEW -d "https://play.google.com/store/apps/details?id=host.exp.exponent" >nul 2>nul
   ) else (
-    echo Expo Go jest zainstalowane na %%~D.
+    echo Expo Go jest zainstalowane na %%D.
+    set "READY=!READY! %%D"
+    set /a READY_COUNT+=1 >nul
   )
 )
+
+if !READY_COUNT! EQU 0 (
+  echo Blad: na zadnym telefonie nie ma Expo Go. Zainstaluj je i uruchom skrypt ponownie.
+  exit /b 1
+)
+
+echo Uruchamiam aplikacje na !READY_COUNT! telefonach:!READY!
 
 rem Nie podpinaj sie do starego Metro: moglo byc uruchomione w trybie dev-client.
 netstat -ano | findstr /r /c:":%METRO_PORT% .*LISTENING" >nul
@@ -85,14 +93,19 @@ if errorlevel 1 (
   exit /b 1
 )
 
-echo Otwieram Expo Go z tym samym projektem na obu telefonach...
-adb -s "!DEVICE1!" shell am start -W -a android.intent.action.VIEW -d "%EXPO_URL%" -p host.exp.exponent
-if errorlevel 1 exit /b 1
-adb -s "!DEVICE2!" shell am start -W -a android.intent.action.VIEW -d "%EXPO_URL%" -p host.exp.exponent
-if errorlevel 1 exit /b 1
+echo Otwieram Expo Go z tym samym projektem na wszystkich telefonach...
+set "OPENED=0"
+for %%D in (!READY!) do (
+  adb -s %%D shell am start -W -a android.intent.action.VIEW -d "%EXPO_URL%" -p host.exp.exponent
+  if errorlevel 1 (
+    echo Nie udalo sie otworzyc Expo Go na %%D.
+  ) else (
+    set /a OPENED+=1 >nul
+  )
+)
 
 echo.
-echo Expo Go otwarte na dwoch telefonach.
+echo Expo Go otwarte na !OPENED! z !READY_COUNT! telefonow.
 echo Zaloguj sie recznie na odpowiednich ekranach:
 echo Pracownik: operator@demo.pl / demo1234
 echo Uzytkownik: anna@demo.pl / demo1234
@@ -106,34 +119,3 @@ for /l %%N in (1,1,45) do (
   timeout /t 2 /nobreak >nul
 )
 exit /b 1
-
-:ADD_DEVICE
-set "CANDIDATE=%~1"
-set "HARDWARE_ID="
-for /f "delims=" %%S in ('adb -s "%CANDIDATE%" shell getprop ro.serialno 2^>nul') do if not defined HARDWARE_ID set "HARDWARE_ID=%%S"
-if not defined HARDWARE_ID goto :USE_CANDIDATE_ID
-if /i "!HARDWARE_ID!"=="unknown" (
-  set "HARDWARE_ID="
-  for /f "delims=" %%S in ('adb -s "%CANDIDATE%" shell getprop ro.boot.serialno 2^>nul') do if not defined HARDWARE_ID set "HARDWARE_ID=%%S"
-)
-if not defined HARDWARE_ID goto :USE_CANDIDATE_ID
-if /i "!HARDWARE_ID!"=="unknown" goto :USE_CANDIDATE_ID
-goto :CHECK_DUPLICATE_ID
-
-:USE_CANDIDATE_ID
-set "HARDWARE_ID=%CANDIDATE%"
-
-:CHECK_DUPLICATE_ID
-if not defined HARDWARE_ID set "HARDWARE_ID=%CANDIDATE%"
-if /i "!HARDWARE_ID!"=="!HARDWARE1!" exit /b 0
-if /i "!HARDWARE_ID!"=="!HARDWARE2!" exit /b 0
-set /a DEVICE_COUNT+=1 >nul
-if !DEVICE_COUNT! EQU 1 (
-  set "DEVICE1=%CANDIDATE%"
-  set "HARDWARE1=!HARDWARE_ID!"
-)
-if !DEVICE_COUNT! EQU 2 (
-  set "DEVICE2=%CANDIDATE%"
-  set "HARDWARE2=!HARDWARE_ID!"
-)
-exit /b 0
