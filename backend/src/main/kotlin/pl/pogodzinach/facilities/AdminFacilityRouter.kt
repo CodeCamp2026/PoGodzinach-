@@ -12,7 +12,6 @@ import pl.pogodzinach.schools.SchoolRepository
 import java.util.UUID
 
 private const val MOSIR_ADMIN = "MOSIR_ADMIN"
-private val FACILITY_TYPES = setOf("PITCH", "POOL", "GYM", "COURT", "OTHER")
 
 @Serializable
 data class CreateFacilityRequest(
@@ -92,23 +91,14 @@ class AdminFacilityRouter(
                     return@post
                 }
                 val request = call.receive<CreateFacilityRequest>()
-                val name = request.name.trim()
-                if (name.isBlank()) {
-                    call.respond(HttpStatusCode.BadRequest, ApiError("INVALID_REQUEST", "Nazwa obiektu jest wymagana"))
-                    return@post
-                }
-                if (request.type !in FACILITY_TYPES) {
-                    call.respond(HttpStatusCode.BadRequest, ApiError("INVALID_REQUEST", "Nieprawidłowy typ obiektu"))
-                    return@post
-                }
-                if (request.capacity != null && request.capacity < 1) {
-                    call.respond(HttpStatusCode.BadRequest, ApiError("INVALID_REQUEST", "Pojemność obiektu musi być dodatnia"))
+                FacilityValidation.validateCreate(request)?.let { error ->
+                    call.respond(HttpStatusCode.BadRequest, error)
                     return@post
                 }
                 val created = facilityRepository.create(
                     Facility(
                         schoolId = schoolId,
-                        name = name,
+                        name = request.name.trim(),
                         type = request.type,
                         description = request.description,
                         address = request.address,
@@ -137,7 +127,7 @@ class AdminFacilityRouter(
                     call.respond(HttpStatusCode.BadRequest, ApiError("INVALID_REQUEST", "Nazwa obiektu nie może być pusta"))
                     return@patch
                 }
-                if (request.type != null && request.type !in FACILITY_TYPES) {
+                if (request.type != null && request.type !in FacilityValidation.TYPES) {
                     call.respond(HttpStatusCode.BadRequest, ApiError("INVALID_REQUEST", "Nieprawidłowy typ obiektu"))
                     return@patch
                 }

@@ -5,12 +5,13 @@ import { useAuth } from '../../auth/AuthContext';
 import { ErrorBox, Layout, Tabs } from '../../components/Layout';
 import { useLoad } from '../../lib/useLoad';
 import { DashboardSection } from '../dashboard/DashboardSection';
+import { SchoolFacilitiesSection } from './FacilitiesSection';
 import { WeekCalendar } from './WeekCalendar';
 import { CompanySeriesSection } from './CompanySeriesSection';
 import { OperatorsSection } from './OperatorsSection';
 import { ReservationsSection } from './ReservationsSection';
 
-type Tab = 'dashboard' | 'calendar' | 'reservations' | 'operators' | 'companies';
+type Tab = 'dashboard' | 'facilities' | 'calendar' | 'reservations' | 'operators' | 'companies';
 
 // Panel szkoły. Dyrektor widzi swoją placówkę; MOSiR wchodzi do dowolnej przez /mosir/schools/:schoolId
 // i ma te same uprawnienia co dyrektor (ARCHITECTURE §4 — MOSiR ma uprawnienia nadrzędne).
@@ -20,7 +21,10 @@ export function SchoolPage() {
   const isMosir = user?.role === 'MOSIR_ADMIN';
   const schoolId = (isMosir ? params.schoolId : user?.schoolId) ?? '';
   const [tab, setTab] = useState<Tab>('dashboard');
-  const { data: allFacilities, error, loading } = useLoad(() => api.listSchoolFacilities(schoolId), [schoolId]);
+  const { data: allFacilities, error, loading, reload: reloadFacilities } = useLoad(
+    () => api.listSchoolFacilities(schoolId),
+    [schoolId],
+  );
   const { data: school } = useLoad(() => (isMosir && schoolId ? api.getSchool(schoolId) : Promise.resolve(null)), [schoolId, isMosir]);
   const facilities = (allFacilities ?? []).filter((f) => f.isActive);
 
@@ -35,6 +39,7 @@ export function SchoolPage() {
       <Tabs
         tabs={[
           { id: 'dashboard', label: 'Pulpit' },
+          { id: 'facilities', label: 'Obiekty sportowe' },
           { id: 'calendar', label: 'Kalendarz dostępności' },
           { id: 'reservations', label: 'Rezerwacje' },
           { id: 'operators', label: 'Operatorzy wejścia' },
@@ -52,12 +57,16 @@ export function SchoolPage() {
             <DashboardSection
               scope={{ kind: 'school', schoolId }}
               actions={[
+                { label: 'Obiekty sportowe', onClick: () => setTab('facilities') },
                 { label: 'Kalendarz dostępności', onClick: () => setTab('calendar') },
                 { label: 'Rezerwacje', onClick: () => setTab('reservations') },
                 { label: 'Operatorzy wejścia', onClick: () => setTab('operators') },
                 { label: 'Rezerwacje firmowe', onClick: () => setTab('companies') },
               ]}
             />
+          )}
+          {tab === 'facilities' && (
+            <SchoolFacilitiesSection schoolId={schoolId} schoolName={school?.name} onChanged={reloadFacilities} />
           )}
           {tab === 'calendar' && <WeekCalendar schoolId={schoolId} facilities={facilities} />}
           {tab === 'reservations' && <ReservationsSection schoolId={schoolId} facilities={facilities} />}

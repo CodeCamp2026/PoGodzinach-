@@ -8,7 +8,7 @@ import { layoutFacilities, schoolPosition, type LngLat, type PlacedFacility } fr
 import { MAP_STYLES, POLAND_CENTER, type MapStyleId as StyleId } from '../../lib/maplibre';
 import { useLoad } from '../../lib/useLoad';
 import type { Facility, FacilityType, School } from '../../types';
-import { FACILITY_TYPE_LABELS } from './FacilitiesSection';
+import { FACILITY_TYPE_LABELS } from '../../lib/facility';
 import { FACILITY_ICON_URL, FacilityIcon } from '../../components/FacilityIcon';
 
 // Mapa MOSiR: wszystkie placówki i ich aktywne obiekty sportowe (kafelki OpenFreeMap, renderer MapLibre).

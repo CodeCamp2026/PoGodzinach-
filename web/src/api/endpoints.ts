@@ -72,6 +72,10 @@ export const deactivateFacility = (id: string) => apiRequest<void>('DELETE', `/a
 export const listSchoolFacilities = (schoolId: string) =>
   apiRequest<Facility[]>('GET', `/schools/${schoolId}/facilities`);
 
+// Dyrektor dodaje obiekt wyłącznie do własnej placówki — zakres szkoły sprawdza backend.
+export const createSchoolFacility = (schoolId: string, input: FacilityInput) =>
+  apiRequest<Facility>('POST', `/schools/${schoolId}/facilities`, input);
+
 export const listMembers = (schoolId: string) => apiRequest<Member[]>('GET', `/schools/${schoolId}/members`);
 
 // Operatora dodaje się po emailu istniejącego konta; body { email }.

@@ -104,7 +104,13 @@ fun Application.module() {
     val schoolService = SchoolService(schoolRepository, userRepository, membershipRepository, authService)
     val adminSchoolRouter = AdminSchoolRouter(authRouter, schoolRepository, schoolService)
     val adminFacilityRouter = AdminFacilityRouter(authRouter, schoolRepository, facilityRepository)
-    val schoolFacilityRouter = SchoolFacilityRouter(authService, userRepository, membershipRepository, facilityRepository)
+    val schoolFacilityRouter = SchoolFacilityRouter(
+        authService,
+        userRepository,
+        membershipRepository,
+        schoolRepository,
+        facilityRepository
+    )
     val directorActivationRouter = DirectorActivationRouter(schoolService)
 
     // B-021: operator wejścia
