@@ -11,6 +11,7 @@ import { AccessResult } from '@/features/access/AccessResult';
 import { forgetCredential, getCredential } from '@/features/access/credentials';
 import { QrScanner } from '@/features/access/QrScanner';
 import { reasonText } from '@/features/access/reasons';
+import { NFC_DEMO, NfcWaiting, TicketValidModal, useNfcDemo } from '@/features/access/nfcDemo';
 import { useNfcUnavailableReason } from '@/features/access/useNfcStatus';
 import { formatRange, formatTime } from '@/features/reservations/format';
 import { QrIcon } from '@/features/reservations/QrIcon';
@@ -37,6 +38,7 @@ export default function AccessScreen() {
   const [reservation, setReservation] = useState<Reservation | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [state, setState] = useState<State>({ name: 'idle' });
+  const demo = useNfcDemo();
   // Odpowiedzi, które wrócą po wyjściu z ekranu, nie mogą włączyć karty.
   const focused = useRef(false);
 
@@ -182,7 +184,15 @@ export default function AccessScreen() {
 
       {state.name === 'error' && <ErrorMessage message={state.message} onRetry={() => setState({ name: 'idle' })} />}
 
-      {state.name === 'idle' && (
+      {state.name === 'idle' && demo.running && (
+        <NfcWaiting
+          text="Przyłóż telefon do telefonu pracownika."
+          secondsLeft={demo.secondsLeft ?? 0}
+          onCancel={demo.reset}
+        />
+      )}
+
+      {state.name === 'idle' && !demo.running && (
         <>
           <View style={styles.tile}>
             <QrIcon size={QR_ICON_SIZE} color={colors.greenInk} />
@@ -192,7 +202,9 @@ export default function AccessScreen() {
           </Text>
           <View style={styles.actions}>
             <Button title="Skanuj kod pracownika" icon={<QrIcon />} onPress={() => setState({ name: 'scanning' })} />
-            {nfcUnavailable ? (
+            {NFC_DEMO ? (
+              <Button title="Użyj NFC" variant="secondary" onPress={demo.start} />
+            ) : nfcUnavailable ? (
               <Text style={styles.muted}>{nfcUnavailable}</Text>
             ) : (
               <Button title="Użyj NFC" variant="secondary" onPress={startCard} />
@@ -200,6 +212,12 @@ export default function AccessScreen() {
           </View>
         </>
       )}
+
+      <TicketValidModal
+        visible={demo.done}
+        lines={[reservation.facilityName, formatRange(reservation.startsAt, reservation.endsAt)]}
+        onClose={demo.reset}
+      />
     </Screen>
   );
 }

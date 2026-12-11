@@ -4,7 +4,8 @@ import { AppState, StyleSheet, Text, View } from 'react-native';
 
 import { verifyNfcAccess } from '@/api/access';
 import type { VerifyResponse } from '@/api/types';
-import { ErrorMessage, Loading, colors, errorMessage, fontSize, spacing } from '@/components/ui';
+import { Button, ErrorMessage, Loading, colors, errorMessage, fontSize, spacing } from '@/components/ui';
+import { NFC_DEMO, NfcWaiting, TicketValidModal, useNfcDemo } from '@/features/access/nfcDemo';
 import { useNfcUnavailableReason } from '@/features/access/useNfcStatus';
 
 import { nfc, type NfcReadErrorReason } from '../../../modules/pogodzinach-nfc';
@@ -28,7 +29,32 @@ type Props = {
   onNext: () => void;
 };
 
-export function NfcReaderPanel({ facilityId, onResult, onNext }: Props) {
+export function NfcReaderPanel(props: Props) {
+  return NFC_DEMO ? <NfcDemoPanel /> : <NativeNfcReaderPanel {...props} />;
+}
+
+/** Pokaz: po wejściu w zakładkę NFC odliczanie 5 s i popup „Bilet prawidłowy”. Bez backendu. */
+function NfcDemoPanel() {
+  const demo = useNfcDemo();
+  const { start } = demo;
+  useEffect(() => start(), [start]);
+
+  return (
+    <>
+      {demo.running ? (
+        <NfcWaiting text="Przyłóż telefon mieszkańca" secondsLeft={demo.secondsLeft ?? 0} />
+      ) : (
+        <View style={styles.container}>
+          <Text style={styles.title}>Gotowe do odczytu</Text>
+          <Button title="Odczytaj kolejny telefon" onPress={start} />
+        </View>
+      )}
+      <TicketValidModal visible={demo.done} lines={['Wstęp dozwolony.']} onClose={demo.reset} />
+    </>
+  );
+}
+
+function NativeNfcReaderPanel({ facilityId, onResult, onNext }: Props) {
   const unavailable = useNfcUnavailableReason('reader');
   const [state, setState] = useState<State>({ name: 'reading' });
 
