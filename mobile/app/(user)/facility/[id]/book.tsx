@@ -163,7 +163,9 @@ export default function BookScreen() {
         endsAt: toLocalIso(slots[endIndex].end),
         participantsCount: kind === 'GROUP' ? participants : 1,
       });
-      router.replace(`/reservations/${reservation.id}`);
+      // Zamykamy obiekt i formularz, potem pokazujemy rezerwację — „wstecz” wraca do zakładek, nie do formularza.
+      router.dismissAll();
+      router.push(`/reservations/${reservation.id}`);
     } catch (e) {
       setSubmitError(errorMessage(e));
       // 409 = termin zajęty albo niedostępny (backend zwraca INVALID_STATE) — odświeżamy siatkę.

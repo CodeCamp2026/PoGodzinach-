@@ -14,7 +14,7 @@ type Props = {
   brand?: boolean;
   /** Wariant podrzędny: strzałka wstecz + tytuł 17 semibold, bez kółka konta. */
   onBack?: () => void;
-  /** Kółko konta po prawej; domyślnie widoczne, gdy nie ma onBack i right. */
+  /** Kółko konta po prawej; domyślnie ukryte (Konto jest zakładką w dolnym pasku). */
   showAccount?: boolean;
   /** Własny element po prawej (np. przycisk „Wyloguj” operatora) zamiast kółka konta. */
   right?: ReactNode;
@@ -23,7 +23,7 @@ type Props = {
 /** Nagłówek 60 px z paskiem 3 px (pół czerwony, pół zielony). Sam dodaje górny odstęp bezpiecznego obszaru. */
 export function Header({ title, brand = false, onBack, showAccount, right }: Props) {
   const insets = useSafeAreaInsets();
-  const withAccount = showAccount ?? (!onBack && !right);
+  const withAccount = showAccount ?? false;
 
   return (
     <View style={[styles.wrap, { paddingTop: insets.top }]}>
