@@ -98,13 +98,7 @@ function findJavaHome() {
   return null; // gradlew spróbuje `java` z PATH
 }
 
-const ADB = findAdb();
-if (!ADB) {
-  fail('Nie znaleziono adb.', [
-    'Zainstaluj Android Studio (zawiera SDK i adb) albo platform-tools.',
-    'Albo ustaw ANDROID_HOME na katalog Android SDK.',
-  ]);
-}
+let ADB = null; // ustawiane w main() — import modułu (testy) nie wymaga adb
 
 function adb(serial, ...rest) {
   const a = serial ? ['-s', serial, ...rest] : rest;
@@ -113,20 +107,39 @@ function adb(serial, ...rest) {
 const shell = (serial, cmd) => (adb(serial, 'shell', cmd).stdout || '').trim();
 
 // ---------- urządzenia ----------
-function listDevices() {
-  const out = adb(null, 'devices').stdout || '';
-  const rows = out.split(/\r?\n/).slice(1).map((l) => l.trim().split(/\s+/)).filter((r) => r.length >= 2);
+// Wiersze `adb devices` ze stanem dokładnie `device`, unikalne po serialu ADB.
+// Bez deduplikacji po getprop (różne telefony potrafią zwracać ten sam/pusty ro.serialno).
+// Jedyny wyjątek: wpis Wi-Fi z mDNS `adb-<serialUSB>-xxxx._adb-tls-connect._tcp` dla telefonu,
+// który już jest na liście po USB pod `<serialUSB>` — to ten sam telefon.
+export function parseAdbDevices(out) {
+  const rows = out
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => l && !l.startsWith('List of devices') && !l.startsWith('*'))
+    .map((l) => l.split(/\s+/))
+    .filter((r) => r.length >= 2);
   const bad = rows.filter(([, state]) => state !== 'device');
-  const seen = new Set();
-  const devices = [];
+  const serials = [];
   for (const [serial, state] of rows) {
-    if (state !== 'device') continue;
-    // Ten sam telefon bywa widoczny dwa razy (USB + Wi-Fi) — liczymy po numerze seryjnym sprzętu.
-    let hw = shell(serial, 'getprop ro.serialno');
-    if (!hw || hw === 'unknown') hw = shell(serial, 'getprop ro.boot.serialno');
-    if (!hw || hw === 'unknown') hw = serial;
-    if (seen.has(hw)) continue;
-    seen.add(hw);
+    if (state === 'device' && !serials.includes(serial)) serials.push(serial);
+  }
+  const usbSerialOf = (s) => s.match(/^adb-([^-]+)-[^.]+\._adb-tls-connect\._tcp\.?$/)?.[1] ?? null;
+  const unique = serials.filter((s) => {
+    const usb = usbSerialOf(s);
+    return !(usb && serials.includes(usb));
+  });
+  return { serials: unique, bad };
+}
+
+function listDevices() {
+  const { serials, bad } = parseAdbDevices(adb(null, 'devices').stdout || '');
+  const devices = [];
+  for (const serial of serials) {
+    // Osiągalność: telefon na liście, ale bez odpowiedzi powłoki (np. zerwane Wi-Fi) pomijamy.
+    if (shell(serial, 'echo ok') !== 'ok') {
+      log(`Pomijam ${serial}: nie odpowiada (adb shell).`);
+      continue;
+    }
     devices.push({
       serial,
       model: shell(serial, 'getprop ro.product.model') || serial,
@@ -240,6 +253,14 @@ function installApk(dev) {
 
 // ---------- główny przebieg ----------
 async function main() {
+  ADB = findAdb();
+  if (!ADB) {
+    fail('Nie znaleziono adb.', [
+      'Zainstaluj Android Studio (zawiera SDK i adb) albo platform-tools.',
+      'Albo ustaw ANDROID_HOME na katalog Android SDK.',
+    ]);
+  }
+  log(`adb: ${ADB}`);
   log(`Tryb: ${MODE_GO ? 'Expo Go (BEZ mapy)' : 'development build (z mapą MapLibre)'}`);
 
   const { devices, bad } = listDevices();
@@ -252,6 +273,10 @@ async function main() {
     ]);
   }
   const targets = devices.slice(0, MIN_DEVICES === 1 ? 1 : 2);
+  if (devices.length > targets.length) {
+    log(`Gotowych telefonów: ${devices.length} — używam pierwszych ${targets.length} z listy adb:`);
+    devices.forEach((d) => log(`  ${targets.includes(d) ? '✓' : ' '} ${d.serial} (${d.model})`));
+  }
   targets.forEach((d, i) => log(`Telefon ${i + 1}: ${d.model} (${d.serial}, ${d.abi})`));
 
   if (!(await backendHealthy())) {
@@ -275,9 +300,14 @@ async function main() {
         fail(`Brak Expo Go na ${d.model}. Otworzyłem sklep — zainstaluj i uruchom ponownie.`);
       }
     }
+    log(`Expo Go zainstalowane na ${targets.length} telefonach.`);
   } else {
     ensureApk([...new Set(targets.map((d) => d.abi))]);
     for (const d of targets) installApk(d);
+    for (const d of targets) {
+      if (!shell(d.serial, `pm path ${PACKAGE}`)) fail(`Po instalacji brak ${PACKAGE} na ${d.serial}.`);
+    }
+    log(`Dev build (${PACKAGE}) zainstalowany na ${targets.length} telefonach.`);
   }
 
   // Telefon → localhost:<port> trafia na laptop. Bez IP, bez zapory Windows dla Wi-Fi.
@@ -322,4 +352,5 @@ async function main() {
   log('Ctrl+C kończy Metro.');
 }
 
-main().catch((e) => fail(e?.stack || String(e)));
+const invokedDirectly = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (invokedDirectly) main().catch((e) => fail(e?.stack || String(e)));
