@@ -56,7 +56,9 @@ fun main() {
         (configureDatabase(databaseConfig()) as? HikariDataSource)?.close()
         return
     }
-    embeddedServer(Netty, port = 8080, module = Application::module).start(wait = true)
+    // PORT pozwala uruchomić drugi backend obok (np. testy), domyślnie 8080.
+    val port = System.getenv("PORT")?.toIntOrNull() ?: 8080
+    embeddedServer(Netty, port = port, module = Application::module).start(wait = true)
 }
 
 private fun databaseConfig() = DatabaseConfig(

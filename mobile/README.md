@@ -79,8 +79,9 @@ Działa na Androidzie i iPhonie z aplikacją **Expo Go** ze sklepu (wersja dla S
 1. Laptop i telefon w tej samej sieci Wi-Fi, `mobile/.env` ustawiony.
 2. Na laptopie:
    ```bash
-   npx expo start --go
+   npx expo start --go        # albo: npm run go
    ```
+   Z katalogu głównego: `./start.sh --expo-go` (samo `./start.sh` i `npm start` uruchamiają tryb dev build, którego Expo Go nie otworzy).
 3. Android: w Expo Go „Scan QR code”. iPhone: zeskanuj QR aparatem i otwórz w Expo Go.
    Gdy telefon nie widzi laptopa: `npx expo start --go --tunnel`.
 

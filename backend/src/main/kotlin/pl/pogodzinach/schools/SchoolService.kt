@@ -1,6 +1,7 @@
 package pl.pogodzinach.schools
 
 import pl.pogodzinach.auth.AuthService
+import pl.pogodzinach.users.EmailAddress
 import pl.pogodzinach.users.User
 import pl.pogodzinach.users.UserRepository
 import java.security.MessageDigest
@@ -63,7 +64,7 @@ class SchoolService(
             return ActivationResult.ExpiredToken
         }
 
-        val normalizedEmail = email.trim()
+        val normalizedEmail = EmailAddress.normalize(email)
         if (userRepository.findByEmail(normalizedEmail) != null) {
             return ActivationResult.EmailTaken
         }
