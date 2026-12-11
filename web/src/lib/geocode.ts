@@ -1,9 +1,10 @@
-// Wyszukiwanie współrzędnych po adresie (geokodowanie) — Nominatim, wyszukiwarka OpenStreetMap
+// Wyszukiwanie adresu po współrzędnych i odwrotnie — Nominatim, wyszukiwarka OpenStreetMap
 // (te same dane co mapa OpenFreeMap). Zasady usługi: maks. 1 zapytanie na sekundę, bez podpowiedzi
-// przy każdym znaku — dlatego pytamy tylko po kliknięciu „Znajdź na mapie”.
+// przy każdym znaku — dlatego pytamy po kliknięciu „Znajdź na mapie” albo po wskazaniu punktu na mapie.
 // https://operations.osmfoundation.org/policies/nominatim/
 
 const NOMINATIM_URL = 'https://nominatim.openstreetmap.org/search';
+const NOMINATIM_REVERSE_URL = 'https://nominatim.openstreetmap.org/reverse';
 const MIN_INTERVAL_MS = 1100;
 
 export interface GeocodeResult {
@@ -26,16 +27,17 @@ interface NominatimPlace {
   lon: string;
   name?: string;
   address?: Record<string, string | undefined>;
+  error?: string;
 }
 
 /** 6 miejsc po przecinku ≈ 10 cm — więcej nie ma sensu. */
 export const roundCoordinate = (value: number) => Math.round(value * 1e6) / 1e6;
 
 /**
- * Polski zapis adresu: „ulica numer, kod miasto”, np. „Prezydenta Gabriela Narutowicza 4, 20-004 Lublin”.
- * Nazwa obiektu (np. biblioteki) idzie na początek. Bez szczegółów adresu — pełna nazwa z Nominatim.
+ * Sam adres bez nazwy obiektu: „ulica numer, kod miasto”, np. „Prezydenta Gabriela Narutowicza 4, 20-004 Lublin”.
+ * Bez szczegółów adresu — pełna nazwa z Nominatim.
  */
-export function formatPlaceLabel(place: NominatimPlace): string {
+export function formatAddress(place: NominatimPlace): string {
   const a = place.address;
   if (!a) return place.display_name;
   const street = a.road ?? a.pedestrian ?? a.square ?? a.footway;
@@ -43,8 +45,18 @@ export function formatPlaceLabel(place: NominatimPlace): string {
   if (!street && !city) return place.display_name;
   const streetPart = [street, a.house_number].filter(Boolean).join(' ');
   const cityPart = [a.postcode, city].filter(Boolean).join(' ');
+  return [streetPart, cityPart].filter(Boolean).join(', ');
+}
+
+/** Jak `formatAddress`, ale z nazwą obiektu (np. biblioteki) na początku. */
+export function formatPlaceLabel(place: NominatimPlace): string {
+  const address = formatAddress(place);
+  const a = place.address;
+  const street = a?.road ?? a?.pedestrian ?? a?.square ?? a?.footway;
+  const city = a?.city ?? a?.town ?? a?.village ?? a?.hamlet ?? a?.municipality;
   const name = place.name && place.name !== street && place.name !== city ? place.name : null;
-  return [name, streetPart, cityPart].filter(Boolean).join(', ');
+  if (!name || address === place.display_name) return address;
+  return `${name}, ${address}`;
 }
 
 export function parseNominatim(places: NominatimPlace[]): GeocodeResult[] {
@@ -93,11 +105,18 @@ export function inCity(results: GeocodeResult[], city: string | null): GeocodeRe
 
 let lastRequest = 0;
 
-async function searchNominatim(query: string): Promise<GeocodeResult[]> {
+/** Wspólny limit Nominatim: maks. jedno zapytanie na ~1 sekundę, także dla wyszukiwania i ustalania adresu. */
+async function nominatimFetch(url: string): Promise<unknown> {
   const wait = lastRequest + MIN_INTERVAL_MS - Date.now();
   if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
   lastRequest = Date.now();
 
+  const response = await fetch(url, { headers: { Accept: 'application/json' } });
+  if (!response.ok) throw new Error(`Usługa adresowa nie odpowiada (${response.status}). Spróbuj za chwilę.`);
+  return response.json();
+}
+
+async function searchNominatim(query: string): Promise<GeocodeResult[]> {
   const params = new URLSearchParams({
     q: query,
     format: 'jsonv2',
@@ -106,9 +125,7 @@ async function searchNominatim(query: string): Promise<GeocodeResult[]> {
     addressdetails: '1',
     'accept-language': 'pl',
   });
-  const response = await fetch(`${NOMINATIM_URL}?${params}`, { headers: { Accept: 'application/json' } });
-  if (!response.ok) throw new Error(`Wyszukiwarka adresów nie odpowiada (${response.status}). Spróbuj za chwilę.`);
-  return parseNominatim(await response.json());
+  return parseNominatim((await nominatimFetch(`${NOMINATIM_URL}?${params}`)) as NominatimPlace[]);
 }
 
 /**
@@ -129,4 +146,28 @@ export async function geocodeAddress(address: string): Promise<GeocodeOutcome> {
     if (street.length > 0) return { results: street, streetOnly: true };
   }
   return { results: exact, streetOnly: false };
+}
+
+/**
+ * Odwrotność `geocodeAddress`: punkt na mapie → adres (Nominatim `/reverse`). Zwraca `null`, gdy w tym
+ * miejscu nie ma adresu (np. środek lasu) — wtedy użytkownik wpisuje adres ręcznie.
+ */
+export async function reverseGeocode(latitude: number, longitude: number): Promise<GeocodeResult | null> {
+  const params = new URLSearchParams({
+    lat: String(latitude),
+    lon: String(longitude),
+    format: 'jsonv2',
+    zoom: '18',
+    addressdetails: '1',
+    'accept-language': 'pl',
+  });
+  const place = (await nominatimFetch(`${NOMINATIM_REVERSE_URL}?${params}`)) as NominatimPlace;
+  if (place.error || !place.display_name) return null;
+  const city = place.address?.city ?? place.address?.town ?? place.address?.village ?? place.address?.hamlet ?? place.address?.municipality;
+  return {
+    label: formatAddress(place),
+    latitude: roundCoordinate(latitude),
+    longitude: roundCoordinate(longitude),
+    ...(city ? { city } : {}),
+  };
 }

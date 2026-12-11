@@ -1,5 +1,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cityOf, formatPlaceLabel, geocodeAddress, inCity, parseNominatim, roundCoordinate, toSearchQuery, withoutHouseNumber } from './geocode';
+import {
+  cityOf,
+  formatAddress,
+  formatPlaceLabel,
+  geocodeAddress,
+  inCity,
+  parseNominatim,
+  reverseGeocode,
+  roundCoordinate,
+  toSearchQuery,
+  withoutHouseNumber,
+} from './geocode';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -29,6 +40,14 @@ describe('formatPlaceLabel', () => {
 
   it('bez szczegółów adresu zwraca pełną nazwę z Nominatim', () => {
     expect(formatPlaceLabel({ display_name: 'Lublin, Polska', lat: '0', lon: '0' })).toBe('Lublin, Polska');
+  });
+});
+
+describe('formatAddress', () => {
+  it('pomija nazwę obiektu — do uzupełnienia pola adresu z mapy', () => {
+    expect(formatAddress({ ...NARUTOWICZA, name: 'Wojewódzka Biblioteka Publiczna' })).toBe(
+      'Prezydenta Gabriela Narutowicza 4, 20-004 Lublin',
+    );
   });
 });
 
@@ -117,5 +136,35 @@ describe('geocodeAddress', () => {
   it('zgłasza błąd, gdy usługa nie odpowiada', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 429 }));
     await expect(geocodeAddress('x')).rejects.toThrow('429');
+  }, 5000);
+});
+
+describe('reverseGeocode', () => {
+  it('zamienia punkt na mapie na adres (bez nazwy obiektu)', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        ...NARUTOWICZA,
+        name: 'Szkoła Podstawowa nr 1',
+      }),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(reverseGeocode(51.24598765432, 22.5612345678)).resolves.toEqual({
+      label: 'Prezydenta Gabriela Narutowicza 4, 20-004 Lublin',
+      latitude: 51.245988,
+      longitude: 22.561235,
+      city: 'Lublin',
+    });
+    const url = new URL(fetchMock.mock.calls[0][0]);
+    expect(url.pathname).toBe('/reverse');
+    expect(url.searchParams.get('lat')).toBe('51.24598765432');
+    expect(url.searchParams.get('lon')).toBe('22.5612345678');
+    expect(url.searchParams.get('zoom')).toBe('18');
+    expect(url.searchParams.get('addressdetails')).toBe('1');
+  }, 5000);
+
+  it('zwraca null, gdy w tym miejscu nie ma adresu', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ error: 'Unable to geocode' }) }));
+    await expect(reverseGeocode(0, 0)).resolves.toBeNull();
   }, 5000);
 });
