@@ -29,22 +29,7 @@ Aplikacja mobilna: React Native, Expo, TypeScript. Panel: React, Vite, TypeScrip
 
 ## Uruchomienie
 
-Wymagania: Docker z Compose, Node.js 20 lub nowszy. Backend bez Dockera wymaga Javy 21.
-
-```bash
-./start.sh --docker --expo-go
-```
-
-Skrypt uruchamia bazę, wykonuje migracje, wgrywa katalog obiektów i konta demo, a potem startuje backend, panel i aplikację mobilną.
-
-| Usługa | Adres |
-|---|---|
-| Panel web | http://localhost:5173 |
-| API | http://localhost:8080 (`/health` sprawdza działanie) |
-| Swagger UI (przeglądarka API) | http://localhost:8083 |
-| PostgreSQL | `localhost:5433` |
-
-Telefon musi znać adres komputera: skopiuj `mobile/.env.example` do `mobile/.env`, ustaw `EXPO_PUBLIC_API_URL` i połącz oba urządzenia z tą samą siecią. Dev build, NFC i dwa telefony naraz opisuje [mobile/README.md](mobile/README.md).
+Pełna informacja o uruchomienu demo znajduje się w pliku `HOWTORUN.md`.
 
 ### Konta demo
 
