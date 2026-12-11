@@ -32,7 +32,7 @@ for /f "skip=1 tokens=1,2" %%A in ('adb devices') do (
 )
 
 if !DEVICE_COUNT! LSS 2 (
-  echo Blad: wykryto tylko !DEVICE_COUNT! rozne, autoryzowane urzadzenie(a); wymagane sa dwa.
+  echo Blad: wykryto tylko !DEVICE_COUNT! rozne, autoryzowane urzadzenie(a);
   echo Sprawdz liste:
   adb devices -l
   echo Sparuj go: adb pair IP:PORT, potem polacz: adb connect IP:PORT
