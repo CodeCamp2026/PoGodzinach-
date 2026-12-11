@@ -135,6 +135,27 @@ export interface UsageStats {
   facilities: FacilityUsage[];
 }
 
+// Logi wejść/wyjść (ARCHITECTURE.md §8.4). Endpoint jest tylko do odczytu.
+export type AccessDirection = 'ENTRY' | 'EXIT';
+export type AccessMethod = 'QR' | 'NFC';
+export type AccessResult = 'GRANTED' | 'DENIED';
+
+export interface AccessEvent {
+  id: string;
+  facilityId: string;
+  facilityName: string;
+  reservationId: string | null;
+  userId: string | null;
+  userFirstName: string | null;
+  userLastName: string | null;
+  userEmail: string | null;
+  direction: AccessDirection;
+  method: AccessMethod;
+  result: AccessResult;
+  reason: string | null;
+  createdAt: string;
+}
+
 // Seria zwracana przez backend: nazwy firmy i obiektu są dołączone do odpowiedzi.
 export interface CompanySeries {
   id: string;

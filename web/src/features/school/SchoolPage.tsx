@@ -5,13 +5,14 @@ import { useAuth } from '../../auth/AuthContext';
 import { ErrorBox, Layout, Tabs } from '../../components/Layout';
 import { useLoad } from '../../lib/useLoad';
 import { DashboardSection } from '../dashboard/DashboardSection';
+import { AccessLogsSection } from '../access/AccessLogsSection';
 import { SchoolFacilitiesSection } from './FacilitiesSection';
 import { WeekCalendar } from './WeekCalendar';
 import { CompanySeriesSection } from './CompanySeriesSection';
 import { OperatorsSection } from './OperatorsSection';
 import { ReservationsSection } from './ReservationsSection';
 
-type Tab = 'dashboard' | 'facilities' | 'calendar' | 'reservations' | 'operators' | 'companies';
+type Tab = 'dashboard' | 'facilities' | 'calendar' | 'reservations' | 'access' | 'operators' | 'companies';
 
 // Panel szkoły. Dyrektor widzi swoją placówkę; MOSiR wchodzi do dowolnej przez /mosir/schools/:schoolId
 // i ma te same uprawnienia co dyrektor (ARCHITECTURE §4 — MOSiR ma uprawnienia nadrzędne).
@@ -42,6 +43,7 @@ export function SchoolPage() {
           { id: 'facilities', label: 'Obiekty sportowe' },
           { id: 'calendar', label: 'Kalendarz dostępności' },
           { id: 'reservations', label: 'Rezerwacje' },
+          { id: 'access', label: 'Logi wejść' },
           { id: 'operators', label: 'Operatorzy wejścia' },
           { id: 'companies', label: 'Rezerwacje firmowe' },
         ]}
@@ -60,6 +62,7 @@ export function SchoolPage() {
                 { label: 'Obiekty sportowe', onClick: () => setTab('facilities') },
                 { label: 'Kalendarz dostępności', onClick: () => setTab('calendar') },
                 { label: 'Rezerwacje', onClick: () => setTab('reservations') },
+                { label: 'Logi wejść', onClick: () => setTab('access') },
                 { label: 'Operatorzy wejścia', onClick: () => setTab('operators') },
                 { label: 'Rezerwacje firmowe', onClick: () => setTab('companies') },
               ]}
@@ -70,6 +73,7 @@ export function SchoolPage() {
           )}
           {tab === 'calendar' && <WeekCalendar schoolId={schoolId} facilities={facilities} />}
           {tab === 'reservations' && <ReservationsSection schoolId={schoolId} facilities={facilities} />}
+          {tab === 'access' && <AccessLogsSection facilities={facilities} />}
           {tab === 'operators' && <OperatorsSection schoolId={schoolId} />}
           {tab === 'companies' && <CompanySeriesSection facilities={facilities} />}
         </>

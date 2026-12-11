@@ -1,13 +1,14 @@
 import { lazy, Suspense, useState } from 'react';
 import { Layout, Tabs } from '../../components/Layout';
 import { DashboardSection } from '../dashboard/DashboardSection';
+import { MosirAccessLogsSection } from './AccessLogsSection';
 import { FacilitiesSection } from './FacilitiesSection';
 import { SchoolsSection } from './SchoolsSection';
 
 // Mapa (MapLibre ~1 MB) ładuje się dopiero po otwarciu zakładki.
 const MapSection = lazy(() => import('./MapSection'));
 
-type Tab = 'dashboard' | 'schools' | 'facilities' | 'map';
+type Tab = 'dashboard' | 'schools' | 'facilities' | 'access' | 'map';
 
 export function MosirPage() {
   const [tab, setTab] = useState<Tab>('dashboard');
@@ -21,6 +22,7 @@ export function MosirPage() {
           { id: 'dashboard', label: 'Pulpit' },
           { id: 'schools', label: 'Placówki' },
           { id: 'facilities', label: 'Obiekty' },
+          { id: 'access', label: 'Logi wejść' },
           { id: 'map', label: 'Mapa' },
         ]}
         active={tab}
@@ -32,12 +34,14 @@ export function MosirPage() {
           actions={[
             { label: 'Placówki', onClick: () => setTab('schools') },
             { label: 'Obiekty', onClick: () => setTab('facilities') },
+            { label: 'Logi wejść', onClick: () => setTab('access') },
             { label: 'Mapa obiektów', onClick: () => setTab('map') },
           ]}
         />
       )}
       {tab === 'schools' && <SchoolsSection />}
       {tab === 'facilities' && <FacilitiesSection />}
+      {tab === 'access' && <MosirAccessLogsSection />}
       {tab === 'map' && (
         <Suspense fallback={<p className="muted">Ładowanie mapy…</p>}>
           <MapSection />

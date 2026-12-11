@@ -2,6 +2,7 @@
 // Miejsca, gdzie kontrakt jest niepełny, są oznaczone „ZAŁOŻENIE” — do uzgodnienia z Osobą 1.
 import { apiRequest } from './client';
 import type {
+  AccessEvent,
   ActivationToken,
   AvailabilitySlot,
   CompanySeries,
@@ -107,6 +108,18 @@ export const listSchoolReservations = (
 
 export const cancelReservation = (id: string) =>
   apiRequest<{ id: string; status: string }>('POST', `/reservations/${id}/cancel`);
+
+// --- Logi wejść/wyjść (§8.4) ---
+
+// Ostatnie zdarzenia dostępu do obiektu. Backend ogranicza zakres szkoły i zwraca
+// wyłącznie aktywne obiekty; `limit` mieści się w 1–200 (domyślnie 50).
+export const listFacilityAccessEvents = async (facilityId: string, limit?: number) => {
+  const response = await apiRequest<{ items: AccessEvent[] }>(
+    'GET',
+    `/facilities/${facilityId}/access-events${q({ limit: limit ? String(limit) : undefined })}`,
+  );
+  return response.items;
+};
 
 // --- Statystyki (N-001, nice-to-have) ---
 
