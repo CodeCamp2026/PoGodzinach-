@@ -29,7 +29,7 @@ Aplikacja mobilna: React Native, Expo, TypeScript. Panel: React, Vite, TypeScrip
 
 ## Uruchomienie
 
-Pełna informacja o uruchomienu demo znajduje się w pliku `HOWTORUN.md`.
+Pełna informacja o uruchomienu demo znajduje się w pliku [HOWTORUN.md](HOWTORUN.md).
 
 ### Konta demo
 
