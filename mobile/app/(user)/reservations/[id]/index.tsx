@@ -18,6 +18,7 @@ import {
   spacing,
 } from '@/components/ui';
 import { reasonText } from '@/features/access/reasons';
+import { ticketNumber } from '@/features/checkout/ticket';
 import { formatDate, formatPrice, formatTime, STATUS_LABELS, TYPE_LABELS } from '@/features/reservations/format';
 import { QrIcon } from '@/features/reservations/QrIcon';
 
@@ -95,7 +96,7 @@ export default function ReservationDetailsScreen() {
     }
   }
 
-  const title = <Stack.Screen options={{ title: 'Rezerwacja' }} />;
+  const title = <Stack.Screen options={{ title: 'Bilet' }} />;
 
   if (!reservation) {
     return (
@@ -116,17 +117,36 @@ export default function ReservationDetailsScreen() {
   return (
     <Screen scroll contentStyle={styles.content}>
       {title}
-      <View style={styles.titleBlock}>
-        <Text style={styles.name}>{reservation.facilityName ?? 'Obiekt sportowy'}</Text>
-        <Badge label={statusLabel} tone={canShowCode ? 'green' : 'gray'} />
-      </View>
-
-      <View style={styles.card}>
-        <Row label="Data" value={formatDate(reservation.startsAt)} />
-        <Row label="Godziny" value={`${formatTime(reservation.startsAt)}–${formatTime(reservation.endsAt)}`} />
-        <Row label="Typ" value={TYPE_LABELS[reservation.type]} />
-        {reservation.type !== 'INDIVIDUAL' && <Row label="Uczestnicy" value={String(reservation.participantsCount)} />}
-        <Row label="Cena" value={formatPrice(reservation.price)} accent />
+      <View style={[styles.ticket, !canShowCode && styles.ticketInactive]}>
+        <View style={[styles.ticketTop, !canShowCode && styles.ticketTopInactive]}>
+          <Text style={styles.ticketName}>{reservation.facilityName ?? 'Obiekt sportowy'}</Text>
+          <Text style={styles.ticketSub}>
+            {TYPE_LABELS[reservation.type]}
+            {reservation.type !== 'INDIVIDUAL' ? ` · ${reservation.participantsCount} os.` : ' · 1 os.'}
+          </Text>
+          <View style={styles.ticketBadge}>
+            <Badge label={statusLabel} tone={canShowCode ? 'green' : 'gray'} />
+          </View>
+        </View>
+        <View style={styles.ticketBody}>
+          <QrIcon size={36} color={canShowCode ? colors.greenInk : colors.textMuted} />
+          <Text style={styles.ticketHint}>
+            {canShowCode
+              ? 'Przy wejściu zeskanuj kod pokazany przez pracownika albo przyłóż telefon (NFC).'
+              : 'Ten bilet nie jest już ważny przy wejściu.'}
+          </Text>
+        </View>
+        <View style={styles.perf}>
+          <View style={[styles.notch, styles.notchLeft]} />
+          <View style={styles.perfLine} />
+          <View style={[styles.notch, styles.notchRight]} />
+        </View>
+        <View style={styles.ticketRows}>
+          <Row label="Data" value={formatDate(reservation.startsAt)} />
+          <Row label="Godzina" value={`${formatTime(reservation.startsAt)}–${formatTime(reservation.endsAt)}`} />
+          <Row label="Nr rezerwacji" value={ticketNumber(reservation.id)} />
+          <Row label="Cena" value={formatPrice(reservation.price)} accent />
+        </View>
       </View>
 
       {loadError && <ErrorMessage message={loadError} onRetry={load} />}
@@ -173,8 +193,36 @@ export default function ReservationDetailsScreen() {
 
 const styles = StyleSheet.create({
   content: { flexGrow: 1 },
-  titleBlock: { gap: spacing.sm },
-  name: { fontSize: fontSize.title, fontWeight: '700', color: colors.text },
+  ticket: {
+    backgroundColor: colors.bg,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    overflow: 'hidden',
+  },
+  ticketInactive: { opacity: 0.85 },
+  ticketTop: { backgroundColor: colors.green, paddingHorizontal: spacing.md, paddingVertical: 14, gap: 2 },
+  ticketTopInactive: { backgroundColor: colors.surface },
+  ticketName: { fontSize: fontSize.lg, fontWeight: '800', color: colors.text },
+  ticketSub: { fontSize: fontSize.sm, fontWeight: '600', color: colors.text },
+  ticketBadge: { flexDirection: 'row', marginTop: spacing.sm },
+  ticketBody: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm + spacing.xs, padding: spacing.md },
+  ticketHint: { flex: 1, fontSize: fontSize.sm, lineHeight: 19, color: colors.textMuted },
+  // Perforacja: przerywana linia + półkola „wycięte” na brzegach biletu.
+  perf: { height: 20, justifyContent: 'center' },
+  perfLine: { marginHorizontal: spacing.md, borderTopWidth: 2, borderStyle: 'dashed', borderColor: colors.border },
+  notch: {
+    position: 'absolute',
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: colors.bg,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  notchLeft: { left: -11 },
+  notchRight: { right: -11 },
+  ticketRows: { padding: spacing.md, paddingTop: spacing.sm, gap: spacing.sm + spacing.xs },
   card: {
     backgroundColor: colors.bg,
     borderRadius: radius.lg,

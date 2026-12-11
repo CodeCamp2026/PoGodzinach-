@@ -1,17 +1,30 @@
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View, type TextStyle, type ViewStyle } from 'react-native';
+import {
+  ActivityIndicator,
+  BackHandler,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  type TextStyle,
+  type ViewStyle,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import Svg, { Path } from 'react-native-svg';
 
 import { ApiError } from '@/api/client';
 import { getAvailability, getFacility } from '@/api/facilities';
 import { createReservation } from '@/api/reservations';
-import type { Facility, FacilityAvailability } from '@/api/types';
+import type { Facility, FacilityAvailability, Reservation } from '@/api/types';
+import { useAuth } from '@/auth/AuthProvider';
 import {
   Button,
   EmptyState,
   ErrorMessage,
+  Header,
   Loading,
-  Screen,
   colors,
   errorMessage,
   fontSize,
@@ -20,10 +33,28 @@ import {
   spacing,
 } from '@/components/ui';
 import {
+  Card,
+  CheckoutFooter,
+  Checkbox,
+  checkoutText,
+  Divider,
+  FreeBadge,
+  Notice,
+  PayLogo,
+  RadioCard,
+  Row,
+  SectionTitle,
+  StepBar,
+  Stepper,
+} from '@/features/checkout/ui';
+import { ticketNumber } from '@/features/checkout/ticket';
+import { facilityTypeLabel } from '@/features/facilities/typeLabels';
+import {
   addDays,
   dayLabel,
   formatDuration,
   formatLongDate,
+  formatRange,
   formatTime,
   startOfDay,
   toLocalIso,
@@ -32,6 +63,13 @@ import { buildDaySlots, isValidSelection, SLOT_MINUTES, type SlotState } from '@
 
 const DAYS_AHEAD = 14; // dwa wiersze po 7 dni
 const MIN_GROUP = 2;
+const PRICE = '0,00 zł';
+/** Ekran „Potwierdzamy…” widoczny min. tyle ms — bez mignięcia przy szybkim API. */
+const MIN_PROCESSING_MS = 700;
+
+// Kroki 1–5 z paskiem postępu, 6 = przetwarzanie, 7 = gotowe.
+type Step = 1 | 2 | 3 | 4 | 5 | 6 | 7;
+const STEP_TITLES: Record<number, string> = { 2: 'Wybierz termin', 3: 'Podsumowanie', 4: 'Twoje dane', 5: 'Płatność' };
 
 type ReservationKind = 'INDIVIDUAL' | 'GROUP';
 type SlotLook = SlotState | 'selected';
@@ -65,33 +103,39 @@ const LOOK_LABELS: Record<SlotLook, string> = {
 
 const LEGEND: SlotLook[] = ['free', 'selected', 'taken', 'unavailable'];
 
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
 export default function BookScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const { user } = useAuth();
   const days = useMemo(() => {
     const today = startOfDay(new Date());
     return Array.from({ length: DAYS_AHEAD }, (_, i) => addDays(today, i));
   }, []);
 
+  const [step, setStep] = useState<Step>(1);
   const [facility, setFacility] = useState<Facility | null>(null);
+  const [kind, setKind] = useState<ReservationKind>('INDIVIDUAL');
+  const [participants, setParticipants] = useState(MIN_GROUP);
+
   const [dayIndex, setDayIndex] = useState(0);
   const [availability, setAvailability] = useState<FacilityAvailability>({ slots: [], busy: [] });
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
-
   const [startIndex, setStartIndex] = useState<number | null>(null);
   const [endIndex, setEndIndex] = useState<number | null>(null);
-  const [kind, setKind] = useState<ReservationKind>('INDIVIDUAL');
-  const [participants, setParticipants] = useState(MIN_GROUP);
-  const [submitting, setSubmitting] = useState(false);
+
+  const [consent, setConsent] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [created, setCreated] = useState<Reservation | null>(null);
 
   const day = days[dayIndex];
   // Szybkie przełączanie dni: tylko najnowsza odpowiedź może ustawić siatkę.
   const requestId = useRef(0);
-  // Blokada podwójnego „Zarezerwuj” zanim stan `submitting` zdąży się wyrenderować.
+  // Blokada podwójnego potwierdzenia zanim stan zdąży się wyrenderować.
   const submittingRef = useRef(false);
 
-  // Nazwa i pojemność obiektu tylko do nagłówka i limitu licznika — błąd nie blokuje rezerwacji.
+  // Dane obiektu do karty i limitu grupy — błąd nie blokuje rezerwacji.
   useEffect(() => {
     getFacility(id)
       .then(setFacility)
@@ -112,16 +156,14 @@ export default function BookScreen() {
     }
   }, [id, day]);
 
+  // Terminy ładowane od razu (także na kroku 1), żeby krok 2 otwierał się bez czekania.
   useEffect(() => {
     clearSelection();
     setAvailability({ slots: [], busy: [] });
     load();
   }, [load]);
 
-  const slots = useMemo(
-    () => buildDaySlots(availability.slots, availability.busy, day),
-    [availability, day],
-  );
+  const slots = useMemo(() => buildDaySlots(availability.slots, availability.busy, day), [availability, day]);
 
   function clearSelection() {
     setStartIndex(null);
@@ -139,184 +181,411 @@ export default function BookScreen() {
     setEndIndex(null);
   }
 
-  const maxParticipants = facility?.capacity ?? null;
+  const maxParticipants = facility?.capacity && facility.capacity > 0 ? facility.capacity : null;
+  const people = kind === 'GROUP' ? participants : 1;
   const selectionValid = isValidSelection(slots, startIndex, endIndex);
   const lastSelected = endIndex ?? startIndex;
+  const range =
+    startIndex !== null && lastSelected !== null && slots[lastSelected]
+      ? { start: slots[startIndex].start, end: slots[lastSelected].end, minutes: (lastSelected - startIndex + 1) * SLOT_MINUTES }
+      : null;
+  const rangeText = range ? `${formatTime(range.start)}–${formatTime(range.end)}` : null;
+  const kindText = kind === 'GROUP' ? `Grupa · ${participants} os.` : 'Wstęp indywidualny · 1 os.';
 
-  async function handleSubmit() {
+  // ---------- nawigacja między krokami ----------
+
+  const finish = useCallback((to: 'ticket' | 'list') => {
+    router.dismissAll();
+    if (to === 'ticket' && created) router.push(`/reservations/${created.id}`);
+    else router.navigate('/list');
+  }, [created]);
+
+  const goBack = useCallback(() => {
+    if (step === 6) return; // trwa potwierdzanie
+    if (step === 7) return finish('list');
+    if (step > 1) {
+      setSubmitError(null);
+      setStep((s) => (s - 1) as Step);
+      return;
+    }
+    if (router.canGoBack()) router.back();
+    else router.replace('/map');
+  }, [step, finish]);
+
+  // Systemowe „wstecz” na Androidzie cofa o krok zamiast zamykać cały formularz.
+  useFocusEffect(
+    useCallback(() => {
+      const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+        if (step === 1) return false;
+        goBack();
+        return true;
+      });
+      return () => sub.remove();
+    }, [step, goBack]),
+  );
+
+  async function confirm() {
     if (submittingRef.current || !selectionValid || startIndex === null || endIndex === null) return;
     // Siatka liczy „teraz” przy załadowaniu — termin mógł się w międzyczasie rozpocząć.
     if (slots[startIndex].start <= new Date()) {
       setSubmitError('Ten termin już się rozpoczął. Wybierz inny.');
       clearSelection();
       load();
+      setStep(2);
       return;
     }
     submittingRef.current = true;
-    setSubmitting(true);
     setSubmitError(null);
+    setStep(6);
+    const startedAt = Date.now();
     try {
       const reservation = await createReservation({
         facilityId: id,
         type: kind,
         startsAt: toLocalIso(slots[startIndex].start),
         endsAt: toLocalIso(slots[endIndex].end),
-        participantsCount: kind === 'GROUP' ? participants : 1,
+        participantsCount: people,
       });
-      // Zamykamy obiekt i formularz, potem pokazujemy rezerwację — „wstecz” wraca do zakładek, nie do formularza.
-      router.dismissAll();
-      router.push(`/reservations/${reservation.id}`);
+      await sleep(Math.max(0, MIN_PROCESSING_MS - (Date.now() - startedAt)));
+      setCreated(reservation);
+      setStep(7);
     } catch (e) {
       setSubmitError(errorMessage(e));
-      // 409 = termin zajęty albo niedostępny (backend zwraca INVALID_STATE) — odświeżamy siatkę.
+      // 409 = termin zajęty albo niedostępny — wracamy do wyboru terminu z odświeżoną siatką.
       if (e instanceof ApiError && e.status === 409) {
         clearSelection();
         load();
+        setStep(2);
+      } else {
+        setStep(5);
       }
     } finally {
       submittingRef.current = false;
-      setSubmitting(false);
     }
   }
 
-  function slotLook(state: SlotState, index: number): SlotLook {
-    const selected = startIndex !== null && lastSelected !== null && index >= startIndex && index <= lastSelected;
-    return selected ? 'selected' : state;
-  }
+  // ---------- widoki ----------
 
-  const summary =
-    startIndex !== null && lastSelected !== null && slots[lastSelected]
-      ? `${formatTime(slots[startIndex].start)}–${formatTime(slots[lastSelected].end)} · ${formatDuration(
-          (lastSelected - startIndex + 1) * SLOT_MINUTES,
-        )}`
-      : 'Wybierz początek i koniec (min. 60 min)';
+  const withHeader = step <= 5;
+  const title = step === 1 ? (facility?.name ?? 'Rezerwacja') : (STEP_TITLES[step] ?? 'Rezerwacja');
 
   return (
-    <Screen scroll contentStyle={styles.content}>
-      <Stack.Screen options={{ title: facility ? `Rezerwacja · ${facility.name}` : 'Rezerwacja' }} />
+    <SafeAreaView style={styles.safe} edges={withHeader ? ['bottom', 'left', 'right'] : ['top', 'bottom', 'left', 'right']}>
+      <Stack.Screen
+        options={{
+          title,
+          headerShown: withHeader,
+          gestureEnabled: step === 1,
+          header: () => <Header title={title} onBack={goBack} />,
+        }}
+      />
 
-      <View style={styles.days}>
-        {days.map((d, i) => {
-          const label = dayLabel(d);
-          const active = i === dayIndex;
-          return (
-            <View key={d.toISOString()} style={styles.dayCell}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={formatLongDate(d)}
-                accessibilityState={{ selected: active }}
-                onPress={() => setDayIndex(i)}
-                style={[styles.day, active && styles.dayActive]}
-              >
-                <Text style={styles.dayName}>{label.weekday}</Text>
-                <Text style={styles.dayNum}>{label.day}</Text>
-              </Pressable>
-            </View>
-          );
-        })}
-      </View>
-
-      <View style={styles.section}>
-        <Text style={styles.dayTitle}>{formatLongDate(day)}</Text>
-        {loading ? (
-          <Loading text="Ładowanie terminów…" />
-        ) : loadError ? (
-          <ErrorMessage message={loadError} onRetry={load} />
-        ) : slots.length === 0 ? (
-          <EmptyState title="Obiekt jest zamknięty w tym dniu" description="Wybierz inny dzień." />
-        ) : (
-          <View style={styles.grid}>
-            {slots.map((slot, index) => {
-              const lookName = slotLook(slot.state, index);
-              const look = SLOT_LOOK[lookName];
-              const disabled = slot.state !== 'free';
-              return (
-                <View key={slot.start.toISOString()} style={styles.cell}>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`${formatTime(slot.start)}, ${LOOK_LABELS[lookName]}`}
-                    accessibilityState={{ disabled }}
-                    disabled={disabled}
-                    onPress={() => handleSlotPress(index)}
-                    style={[styles.slot, look.box]}
-                  >
-                    <Text style={[styles.slotText, look.text]}>{formatTime(slot.start)}</Text>
-                  </Pressable>
-                </View>
-              );
-            })}
-          </View>
-        )}
-        <View style={styles.legend}>
-          {LEGEND.map((look) => (
-            <View key={look} style={styles.legendItem}>
-              <View style={[styles.swatch, SLOT_LOOK[look].box]} />
-              <Text style={styles.legendText}>{LOOK_LABELS[look]}</Text>
-            </View>
-          ))}
-        </View>
-      </View>
-
-      <View style={styles.segment}>
-        {(['INDIVIDUAL', 'GROUP'] as const).map((k) => {
-          const active = kind === k;
-          return (
-            <Pressable
-              key={k}
-              accessibilityRole="button"
-              accessibilityState={{ selected: active }}
-              onPress={() => setKind(k)}
-              style={[styles.segmentItem, active && styles.segmentActive]}
-            >
-              <Text style={[styles.segmentText, active && styles.segmentTextActive]}>
-                {k === 'INDIVIDUAL' ? 'Indywidualna' : 'Grupowa'}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
-
-      {kind === 'GROUP' && (
-        <View style={styles.counterRow}>
-          <Text style={styles.counterLabel}>Liczba uczestników</Text>
-          <View style={styles.counter}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Mniej"
-              disabled={participants <= MIN_GROUP}
-              onPress={() => setParticipants((n) => Math.max(MIN_GROUP, n - 1))}
-              style={[styles.counterButton, participants <= MIN_GROUP && styles.dimmed]}
-            >
-              <Text style={styles.counterSign}>−</Text>
-            </Pressable>
-            <Text style={styles.counterValue}>{participants}</Text>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Więcej"
-              disabled={maxParticipants !== null && participants >= maxParticipants}
-              onPress={() => setParticipants((n) => (maxParticipants !== null ? Math.min(maxParticipants, n + 1) : n + 1))}
-              style={[styles.counterButton, maxParticipants !== null && participants >= maxParticipants && styles.dimmed]}
-            >
-              <Text style={styles.counterSign}>+</Text>
-            </Pressable>
-          </View>
-        </View>
+      {step === 6 && <Processing />}
+      {step === 7 && created && (
+        <Success
+          reservation={created}
+          facilityName={facility?.name ?? created.facilityName ?? 'Obiekt sportowy'}
+          people={people}
+          onTicket={() => finish('ticket')}
+          onList={() => finish('list')}
+        />
       )}
 
-      <View style={styles.footer}>
-        {submitError && <ErrorMessage message={submitError} />}
-        <View style={styles.summaryRow}>
-          <Text style={[styles.summary, !selectionValid && styles.summaryHint]}>{summary}</Text>
-          <Text style={styles.price}>0,00 zł</Text>
-        </View>
-        <Button title="Zarezerwuj" onPress={handleSubmit} loading={submitting} disabled={!selectionValid} />
+      {withHeader && (
+        <>
+          <StepBar step={step} />
+          {/* key = krok: każdy krok zaczyna się od góry. */}
+          <ScrollView key={step} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+            {submitError && <Notice tone="danger">{submitError}</Notice>}
+
+            {step === 1 && (
+              <>
+                <Card>
+                  <Text style={checkoutText.type}>{facility ? facilityTypeLabel(facility.type) : 'Obiekt sportowy'}</Text>
+                  <Text style={checkoutText.name}>{facility?.name ?? '…'}</Text>
+                  {facility?.address ? <Text style={checkoutText.muted}>{facility.address}</Text> : null}
+                </Card>
+
+                <SectionTitle>Rodzaj wejścia</SectionTitle>
+                <RadioCard selected={kind === 'INDIVIDUAL'} onPress={() => setKind('INDIVIDUAL')}>
+                  <View style={styles.between}>
+                    <Text style={checkoutText.name}>Wstęp indywidualny</Text>
+                    <Text style={checkoutText.price}>{PRICE}</Text>
+                  </View>
+                  <View style={styles.between}>
+                    <Text style={checkoutText.muted}>1 osoba</Text>
+                    <FreeBadge />
+                  </View>
+                </RadioCard>
+                <RadioCard selected={kind === 'GROUP'} onPress={() => setKind('GROUP')}>
+                  <View style={styles.between}>
+                    <Text style={checkoutText.name}>Grupa</Text>
+                    <Text style={checkoutText.price}>{PRICE}</Text>
+                  </View>
+                  <Text style={checkoutText.muted}>Klasa, drużyna lub grupa zorganizowana</Text>
+                  {kind === 'GROUP' && (
+                    <View style={[styles.between, styles.spaced]}>
+                      <Text style={styles.label}>
+                        Liczba osób{maxParticipants !== null ? ` (maks. ${maxParticipants})` : ''}
+                      </Text>
+                      <Stepper value={participants} min={MIN_GROUP} max={maxParticipants} onChange={setParticipants} />
+                    </View>
+                  )}
+                </RadioCard>
+              </>
+            )}
+
+            {step === 2 && (
+              <>
+                <View style={styles.days}>
+                  {days.map((d, i) => {
+                    const label = dayLabel(d);
+                    const active = i === dayIndex;
+                    return (
+                      <View key={d.toISOString()} style={styles.dayCell}>
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel={formatLongDate(d)}
+                          accessibilityState={{ selected: active }}
+                          onPress={() => setDayIndex(i)}
+                          style={[styles.day, active && styles.dayActive]}
+                        >
+                          <Text style={styles.dayName}>{label.weekday}</Text>
+                          <Text style={styles.dayNum}>{label.day}</Text>
+                        </Pressable>
+                      </View>
+                    );
+                  })}
+                </View>
+
+                <SectionTitle>{`Dostępne godziny · ${formatLongDate(day)}`}</SectionTitle>
+                {loading ? (
+                  <Loading text="Ładowanie terminów…" />
+                ) : loadError ? (
+                  <ErrorMessage message={loadError} onRetry={load} />
+                ) : slots.length === 0 ? (
+                  <EmptyState title="Obiekt jest zamknięty w tym dniu" description="Wybierz inny dzień." />
+                ) : (
+                  <View style={styles.grid}>
+                    {slots.map((slot, index) => {
+                      const selected = startIndex !== null && lastSelected !== null && index >= startIndex && index <= lastSelected;
+                      const lookName: SlotLook = selected ? 'selected' : slot.state;
+                      const look = SLOT_LOOK[lookName];
+                      const disabled = slot.state !== 'free';
+                      return (
+                        <View key={slot.start.toISOString()} style={styles.cell}>
+                          <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel={`${formatTime(slot.start)}, ${LOOK_LABELS[lookName]}`}
+                            accessibilityState={{ disabled, selected }}
+                            disabled={disabled}
+                            onPress={() => handleSlotPress(index)}
+                            style={[styles.slot, look.box]}
+                          >
+                            <Text style={[styles.slotText, look.text]}>{formatTime(slot.start)}</Text>
+                          </Pressable>
+                        </View>
+                      );
+                    })}
+                  </View>
+                )}
+                <View style={styles.legend}>
+                  {LEGEND.map((look) => (
+                    <View key={look} style={styles.legendItem}>
+                      <View style={[styles.swatch, SLOT_LOOK[look].box]} />
+                      <Text style={styles.legendText}>{LOOK_LABELS[look]}</Text>
+                    </View>
+                  ))}
+                </View>
+                <Notice>
+                  {selectionValid && range
+                    ? `Wybrano ${rangeText} · ${formatDuration(range.minutes)}. Przyjdź kilka minut wcześniej.`
+                    : startIndex !== null
+                      ? 'Teraz wybierz godzinę zakończenia (min. 60 min).'
+                      : 'Wybierz godzinę rozpoczęcia, potem zakończenia (min. 60 min).'}
+                </Notice>
+              </>
+            )}
+
+            {step === 3 && range && (
+              <>
+                <Card>
+                  <View style={styles.between}>
+                    <Text style={[checkoutText.name, styles.shrink]}>{facility?.name ?? 'Obiekt sportowy'}</Text>
+                    <Pressable accessibilityRole="button" onPress={() => setStep(1)} hitSlop={8}>
+                      <Text style={styles.link}>Zmień</Text>
+                    </Pressable>
+                  </View>
+                  <Text style={checkoutText.muted}>{kindText}</Text>
+                  <Text style={checkoutText.muted}>
+                    {formatLongDate(day)} · {rangeText}
+                  </Text>
+                  <View style={[styles.between, styles.spaced]}>
+                    <FreeBadge />
+                    <Text style={checkoutText.price}>{PRICE}</Text>
+                  </View>
+                </Card>
+                <Card style={styles.gapCard}>
+                  <Row label="Wartość rezerwacji" value={PRICE} />
+                  <Row label="Opłata serwisowa" value={PRICE} />
+                  <Divider />
+                  <Row label="Do zapłaty" value={PRICE} strong />
+                </Card>
+                <Notice>Obiekty szkolne po lekcjach są bezpłatne dla mieszkańców Lublina.</Notice>
+              </>
+            )}
+
+            {step === 4 && (
+              <>
+                <Notice>Uzupełniliśmy dane z Twojego konta.</Notice>
+                <ReadOnlyField label="Imię" value={user?.firstName} />
+                <ReadOnlyField label="Nazwisko" value={user?.lastName} />
+                <ReadOnlyField label="E-mail" value={user?.email} />
+                <Checkbox checked={consent} onChange={setConsent}>
+                  Akceptuję zasady korzystania z obiektu szkolnego i przyjdę o wybranej godzinie. *
+                </Checkbox>
+                <Text style={checkoutText.muted}>* pole wymagane</Text>
+              </>
+            )}
+
+            {step === 5 && (
+              <>
+                <Notice>
+                  Zamówienie bezpłatne. Kwota do zapłaty to {PRICE} — płatność nie jest wymagana, wystarczy potwierdzić rezerwację.
+                </Notice>
+                <RadioCard selected>
+                  <View style={styles.payRow}>
+                    <PayLogo label="0 zł" />
+                    <View style={styles.shrink}>
+                      <Text style={checkoutText.name}>Bez płatności</Text>
+                      <Text style={checkoutText.muted}>Potwierdź i odbierz bilet</Text>
+                    </View>
+                  </View>
+                </RadioCard>
+                <SectionTitle>Dostępne przy płatnych zamówieniach</SectionTitle>
+                {[
+                  ['BLIK', 'BLIK', 'Kod z aplikacji banku'],
+                  ['P24', 'Szybki przelew', 'Przelewy24 / PayU'],
+                  ['VISA', 'Karta płatnicza', 'Visa, Mastercard'],
+                  ['G Pay', 'Google Pay / Apple Pay', 'Portfel w telefonie'],
+                ].map(([logo, name, hint]) => (
+                  <RadioCard key={name} selected={false} disabled>
+                    <View style={styles.payRow}>
+                      <PayLogo label={logo} />
+                      <View style={styles.shrink}>
+                        <Text style={checkoutText.name}>{name}</Text>
+                        <Text style={checkoutText.muted}>{hint}</Text>
+                      </View>
+                    </View>
+                  </RadioCard>
+                ))}
+              </>
+            )}
+          </ScrollView>
+
+          {step === 1 && (
+            <CheckoutFooter label={`Razem (${people} ${people === 1 ? 'osoba' : 'os.'})`} value={PRICE}>
+              <Button title="Wybierz termin" onPress={() => setStep(2)} />
+            </CheckoutFooter>
+          )}
+          {step === 2 && (
+            <CheckoutFooter label={selectionValid && range ? `${dayLabel(day).weekday} ${dayLabel(day).day} · ${rangeText}` : 'Nie wybrano terminu'} value={PRICE}>
+              <Button title="Dalej — podsumowanie" onPress={() => setStep(3)} disabled={!selectionValid} />
+            </CheckoutFooter>
+          )}
+          {step === 3 && (
+            <CheckoutFooter>
+              <Button title="Przejdź do danych" onPress={() => setStep(4)} />
+              <Button title="Zmień termin" variant="secondary" onPress={() => setStep(2)} />
+            </CheckoutFooter>
+          )}
+          {step === 4 && (
+            <CheckoutFooter label="Do zapłaty" value={PRICE}>
+              <Button title="Dalej — płatność" onPress={() => setStep(5)} disabled={!consent} />
+            </CheckoutFooter>
+          )}
+          {step === 5 && (
+            <CheckoutFooter label="Do zapłaty" value={PRICE}>
+              <Button title="Potwierdzam rezerwację" onPress={confirm} />
+            </CheckoutFooter>
+          )}
+        </>
+      )}
+    </SafeAreaView>
+  );
+}
+
+function ReadOnlyField({ label, value }: { label: string; value: string | null | undefined }) {
+  return (
+    <View style={styles.field}>
+      <Text style={styles.label}>{label}</Text>
+      <View style={styles.input}>
+        <Text style={[styles.inputText, !value && styles.inputEmpty]}>{value || 'Nie podano w koncie'}</Text>
       </View>
-    </Screen>
+    </View>
+  );
+}
+
+function Processing() {
+  return (
+    <View style={styles.center} accessibilityLiveRegion="polite">
+      <ActivityIndicator size="large" color={colors.green} />
+      <Text style={checkoutText.name}>Potwierdzamy rezerwację…</Text>
+      <Text style={[checkoutText.muted, styles.centerText]}>Nie zamykaj aplikacji. To potrwa tylko chwilę.</Text>
+    </View>
+  );
+}
+
+function Success({
+  reservation,
+  facilityName,
+  people,
+  onTicket,
+  onList,
+}: {
+  reservation: Reservation;
+  facilityName: string;
+  people: number;
+  onTicket: () => void;
+  onList: () => void;
+}) {
+  return (
+    <ScrollView contentContainerStyle={styles.center}>
+      <View style={styles.bigIcon}>
+        <Svg width={40} height={40} viewBox="0 0 24 24" fill="none" stroke={colors.greenInk} strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round">
+          <Path d="M5 12.5l4.5 4.5L19 7.5" />
+        </Svg>
+      </View>
+      <Text style={styles.doneTitle}>Gotowe!</Text>
+      <Text style={[checkoutText.muted, styles.centerText]}>
+        Rezerwacja <Text style={styles.bold}>{ticketNumber(reservation.id)}</Text> została potwierdzona. Bilet znajdziesz w zakładce Rezerwacje.
+      </Text>
+      <Card style={[styles.gapCard, styles.fullWidth]}>
+        <Row label="Obiekt" value={facilityName} />
+        <Row label="Termin" value={formatRange(reservation.startsAt, reservation.endsAt)} />
+        <Row label="Osoby" value={String(people)} />
+        <Row label="Zapłacono" value={PRICE} strong />
+      </Card>
+      <View style={styles.fullWidth}>
+        <Button title="Pokaż bilet" onPress={onTicket} />
+      </View>
+      <View style={styles.fullWidth}>
+        <Button title="Wróć do obiektów" variant="secondary" onPress={onList} />
+      </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { flexGrow: 1 },
+  safe: { flex: 1, backgroundColor: colors.bg },
+  content: { padding: spacing.md, gap: spacing.md, flexGrow: 1 },
+  between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm },
+  spaced: { marginTop: spacing.sm },
+  shrink: { flexShrink: 1 },
+  label: { fontSize: fontSize.sm, fontWeight: '600', color: colors.text },
+  link: { fontSize: fontSize.body, fontWeight: '700', color: colors.greenInk },
+  gapCard: { gap: spacing.sm },
+  payRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm + spacing.xs },
   // 7 kolumn (dwa tygodnie = dwa wiersze); odstęp przez padding komórki.
   days: { flexDirection: 'row', flexWrap: 'wrap', margin: -spacing.xs / 2 },
   dayCell: { width: `${100 / 7}%`, padding: spacing.xs / 2 },
@@ -332,8 +601,6 @@ const styles = StyleSheet.create({
   dayActive: { backgroundColor: colors.green, borderColor: colors.green },
   dayName: { fontSize: fontSize.xs, fontWeight: '600', color: colors.text },
   dayNum: { fontSize: fontSize.subtitle, fontWeight: '700', color: colors.text },
-  section: { gap: spacing.sm },
-  dayTitle: { fontSize: fontSize.body, fontWeight: '700', color: colors.text },
   // 4 kolumny slotów.
   grid: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -spacing.xs },
   cell: { width: '25%', padding: spacing.xs },
@@ -349,47 +616,29 @@ const styles = StyleSheet.create({
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   swatch: { width: fontSize.xs, height: fontSize.xs, borderRadius: spacing.xs, borderWidth: 1 },
   legendText: { fontSize: fontSize.xs, color: colors.textMuted },
-  segment: {
-    flexDirection: 'row',
-    padding: spacing.xs,
+  field: { gap: spacing.xs },
+  input: {
+    minHeight: layout.fieldHeight,
+    borderWidth: 1,
+    borderColor: colors.border,
     borderRadius: radius.md,
     backgroundColor: colors.surface,
+    paddingHorizontal: spacing.sm + spacing.xs,
+    justifyContent: 'center',
   },
-  segmentItem: {
-    flex: 1,
-    height: layout.touchSize - spacing.xs,
-    borderRadius: radius.sm,
+  inputText: { fontSize: fontSize.body, color: colors.text },
+  inputEmpty: { color: colors.textMuted },
+  center: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: 14, padding: spacing.lg },
+  centerText: { textAlign: 'center', fontSize: fontSize.body, lineHeight: 21 },
+  bigIcon: {
+    width: 76,
+    height: 76,
+    borderRadius: 38,
+    backgroundColor: colors.greenSoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  segmentActive: { backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.border },
-  segmentText: { fontSize: fontSize.body, fontWeight: '600', color: colors.textMuted },
-  segmentTextActive: { fontWeight: '700', color: colors.text },
-  counterRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  counterLabel: { fontSize: fontSize.body, fontWeight: '600', color: colors.text },
-  counter: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  counterButton: {
-    width: layout.touchSize,
-    height: layout.touchSize,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-    backgroundColor: colors.bg,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  counterSign: { fontSize: fontSize.lg, color: colors.text },
-  counterValue: {
-    minWidth: spacing.lg,
-    textAlign: 'center',
-    fontSize: fontSize.subtitle,
-    fontWeight: '700',
-    color: colors.text,
-  },
-  dimmed: { opacity: 0.4 },
-  footer: { marginTop: 'auto', gap: spacing.sm },
-  summaryRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: spacing.sm },
-  summary: { flexShrink: 1, fontSize: fontSize.body, color: colors.text },
-  summaryHint: { color: colors.textMuted },
-  price: { fontSize: fontSize.subtitle, fontWeight: '700', color: colors.greenInk },
+  doneTitle: { fontSize: fontSize.title, fontWeight: '800', color: colors.text },
+  bold: { fontWeight: '700', color: colors.text },
+  fullWidth: { alignSelf: 'stretch' },
 });
