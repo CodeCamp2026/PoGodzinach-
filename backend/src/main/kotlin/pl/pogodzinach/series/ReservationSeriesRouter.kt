@@ -12,6 +12,9 @@ import io.ktor.server.routing.post
 import io.ktor.server.routing.route
 import pl.pogodzinach.auth.AuthService
 import pl.pogodzinach.error.ApiError
+import pl.pogodzinach.facilities.FacilityRepository
+import pl.pogodzinach.schools.SchoolMembershipRepository
+import pl.pogodzinach.schools.SchoolMembership
 import pl.pogodzinach.users.UserRepository
 import java.util.UUID
 
@@ -19,6 +22,8 @@ class ReservationSeriesRouter(
     private val service: ReservationSeriesService,
     private val authService: AuthService,
     private val userRepository: UserRepository,
+    private val facilityRepository: FacilityRepository,
+    private val membershipRepository: SchoolMembershipRepository,
 ) {
     private val BEARER = "Bearer "
 
@@ -27,6 +32,11 @@ class ReservationSeriesRouter(
             post {
                 val userId = requireDirectorOrAdmin(call) ?: return@post
                 val req = call.receive<ReservationSeriesCreateRequest>()
+                val facilityId = runCatching { UUID.fromString(req.facilityId) }.getOrNull()
+                if (facilityId == null || !canManageFacility(userId, facilityId)) {
+                    call.respond(HttpStatusCode.Forbidden, ApiError("FORBIDDEN", "Brak uprawnień do obiektu."))
+                    return@post
+                }
                 try {
                     val result = service.createSeries(userId, req)
                     call.respond(HttpStatusCode.Created, result)
@@ -38,30 +48,53 @@ class ReservationSeriesRouter(
             }
 
             get {
-                if (requireDirectorOrAdmin(call) == null) return@get
+                val userId = requireDirectorOrAdmin(call) ?: return@get
                 val facilityId = call.request.queryParameters["facilityId"]?.let {
                     runCatching { UUID.fromString(it) }.getOrNull() ?: run {
                         call.respond(HttpStatusCode.BadRequest, ApiError("INVALID_UUID", "facilityId musi być poprawnym UUID."))
                         return@get
                     }
                 }
-                call.respond(HttpStatusCode.OK, service.listSeries(facilityId))
+                val user = userRepository.findById(userId)
+                val visibleFacilityIds = if (user?.systemRole == "MOSIR_ADMIN") null else
+                    membershipRepository.findByUserId(userId).filter { it.role == SchoolMembership.DIRECTOR }
+                        .flatMap { facilityRepository.findBySchoolId(it.schoolId) }.mapNotNull { it.id }.toSet()
+                if (facilityId != null && visibleFacilityIds != null && facilityId !in visibleFacilityIds) {
+                    call.respond(HttpStatusCode.OK, emptyList<ReservationSeries>())
+                    return@get
+                }
+                call.respond(HttpStatusCode.OK, service.listSeries(facilityId).filter { series ->
+                    visibleFacilityIds == null || runCatching { UUID.fromString(series.facilityId) }.getOrNull() in visibleFacilityIds
+                })
             }
 
             get("/{seriesId}") {
-                if (requireDirectorOrAdmin(call) == null) return@get
+                val userId = requireDirectorOrAdmin(call) ?: return@get
                 val seriesId = parseSeriesId(call) ?: return@get
                 val details = service.getSeries(seriesId)
                 if (details == null) {
                     call.respond(HttpStatusCode.NotFound, ApiError("SERIES_NOT_FOUND", "Seria rezerwacji nie istnieje."))
                     return@get
                 }
+                if (!canManageFacility(userId, UUID.fromString(details.series.facilityId))) {
+                    call.respond(HttpStatusCode.Forbidden, ApiError("FORBIDDEN", "Brak uprawnień do obiektu."))
+                    return@get
+                }
                 call.respond(HttpStatusCode.OK, details)
             }
 
             patch("/{seriesId}") {
-                if (requireDirectorOrAdmin(call) == null) return@patch
+                val userId = requireDirectorOrAdmin(call) ?: return@patch
                 val seriesId = parseSeriesId(call) ?: return@patch
+                val existing = service.getSeries(seriesId)
+                if (existing == null) {
+                    call.respond(HttpStatusCode.NotFound, ApiError("SERIES_NOT_FOUND", "Seria rezerwacji nie istnieje."))
+                    return@patch
+                }
+                if (!canManageFacility(userId, UUID.fromString(existing.series.facilityId))) {
+                    call.respond(HttpStatusCode.Forbidden, ApiError("FORBIDDEN", "Brak uprawnień do obiektu."))
+                    return@patch
+                }
                 val patch = call.receive<ReservationSeriesPatchRequest>()
                 try {
                     val updated = service.patchSeries(seriesId, patch)
@@ -76,8 +109,17 @@ class ReservationSeriesRouter(
             }
 
             post("/{seriesId}/cancel") {
-                if (requireDirectorOrAdmin(call) == null) return@post
+                val userId = requireDirectorOrAdmin(call) ?: return@post
                 val seriesId = parseSeriesId(call) ?: return@post
+                val existing = service.getSeries(seriesId)
+                if (existing == null) {
+                    call.respond(HttpStatusCode.NotFound, ApiError("SERIES_NOT_FOUND", "Seria rezerwacji nie istnieje."))
+                    return@post
+                }
+                if (!canManageFacility(userId, UUID.fromString(existing.series.facilityId))) {
+                    call.respond(HttpStatusCode.Forbidden, ApiError("FORBIDDEN", "Brak uprawnień do obiektu."))
+                    return@post
+                }
                 val body = runCatching { call.receive<CancelSeriesRequest>() }.getOrDefault(CancelSeriesRequest())
                 try {
                     val result = service.cancelSeries(seriesId, body.scope)
@@ -112,6 +154,14 @@ class ReservationSeriesRouter(
             return null
         }
         return userId
+    }
+
+    private fun canManageFacility(userId: UUID, facilityId: UUID): Boolean {
+        val user = userRepository.findById(userId) ?: return false
+        if (user.systemRole == "MOSIR_ADMIN") return true
+        if (user.systemRole != "SCHOOL_DIRECTOR") return false
+        val facility = facilityRepository.findById(facilityId) ?: return false
+        return membershipRepository.findBySchoolAndUser(facility.schoolId, userId)?.role == SchoolMembership.DIRECTOR
     }
 
     private fun extractToken(call: ApplicationCall): String? {

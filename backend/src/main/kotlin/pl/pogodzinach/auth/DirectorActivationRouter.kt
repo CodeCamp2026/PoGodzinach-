@@ -1,6 +1,7 @@
 package pl.pogodzinach.auth
 
 import io.ktor.http.HttpStatusCode
+import pl.pogodzinach.users.EmailAddress
 import io.ktor.server.application.*
 import io.ktor.server.request.*
 import io.ktor.server.response.*
@@ -30,7 +31,7 @@ class DirectorActivationRouter(private val schoolService: SchoolService) {
                 call.respond(HttpStatusCode.BadRequest, ApiError("INVALID_REQUEST", "Token aktywacyjny jest wymagany"))
                 return@post
             }
-            if (!request.email.contains("@") || request.email.isBlank()) {
+            if (!EmailAddress.isValid(EmailAddress.normalize(request.email))) {
                 call.respond(HttpStatusCode.BadRequest, ApiError("INVALID_REQUEST", "Nieprawidłowy adres email"))
                 return@post
             }

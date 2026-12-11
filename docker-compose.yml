@@ -16,6 +16,47 @@ services:
       timeout: 3s
       retries: 12
 
+  migrate:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB_MIGRATE_ONLY: "true"
+      DATABASE_URL: jdbc:postgresql://postgres:5432/pogodzinach
+      DATABASE_USERNAME: pogodzinach
+      DATABASE_PASSWORD: pogodzinach
+
+  seed-lublin:
+    image: postgres:16-alpine
+    restart: "no"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      PGHOST: postgres
+      PGUSER: pogodzinach
+      PGPASSWORD: pogodzinach
+      PGDATABASE: pogodzinach
+      # Konta demo (hasło demo1234) tylko po jawnym włączeniu; ./start.sh ustawia true lokalnie.
+      SEED_DEMO_ACCOUNTS: ${SEED_DEMO_ACCOUNTS:-false}
+    volumes:
+      - ./backend/src/main/resources/db/seed:/seed:ro
+    command:
+      - sh
+      - -ec
+      - |
+        psql -v ON_ERROR_STOP=1 -f /seed/lublin-demo.sql
+        if [ "$$SEED_DEMO_ACCOUNTS" = "true" ]; then
+          echo "seed: konta demo (SEED_DEMO_ACCOUNTS=true)"
+          psql -v ON_ERROR_STOP=1 -f /seed/lublin-demo-accounts.sql
+        else
+          echo "seed: pomijam konta demo (SEED_DEMO_ACCOUNTS!=true)"
+        fi
+
   backend:
     build:
       context: ./backend
@@ -24,6 +65,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      seed-lublin:
+        condition: service_completed_successfully
     environment:
       DATABASE_URL: jdbc:postgresql://postgres:5432/pogodzinach
       DATABASE_USERNAME: pogodzinach

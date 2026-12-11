@@ -1,6 +1,7 @@
 package pl.pogodzinach.schools
 
 import io.ktor.http.HttpStatusCode
+import pl.pogodzinach.users.EmailAddress
 import io.ktor.server.application.*
 import io.ktor.server.request.*
 import io.ktor.server.response.*
@@ -67,7 +68,7 @@ class SchoolMemberRouter(
                 }
 
                 val request = call.receive<AddSchoolMemberRequest>()
-                val target = userRepository.findByEmail(request.email)
+                val target = userRepository.findByEmail(EmailAddress.normalize(request.email))
                 val targetId = target?.id
                 if (target == null || targetId == null) {
                     call.respond(HttpStatusCode.NotFound, ApiError("USER_NOT_FOUND", "Nie znaleziono użytkownika o podanym adresie email"))

@@ -25,18 +25,16 @@ z katalogu głównego:
 docker compose up -d postgres backend
 ```
 
-Migracja `V14__seed_demo_data.sql` zakłada konta demo i przykładowe dane (szkoły, obiekty, dostępność,
-rezerwacje, serie firmowe). Hasło wszystkich kont: `demo1234`.
+Przykładowy katalog Lublina importuj ręcznie wyłącznie do lokalnej bazy, według instrukcji
+z `backend/README.md`. Dane szkół i obiektów nie ustawiają dostępności ani rezerwacji.
+Konta demo mają hasło `demo1234`:
 
 | Email | Rola |
 |---|---|
 | `mosir@demo.pl` | MOSiR |
-| `dyrektor@demo.pl` | Dyrektor (Szkoła Podstawowa nr 1) |
-| `dyrektor2@demo.pl` | Dyrektor (Liceum Ogólnokształcące nr 2) |
-| `operator@demo.pl` | Operator wejścia — nie ma panelu web, logowanie kończy się komunikatem |
-| `mieszkaniec@demo.pl`, `mieszkaniec2@demo.pl` | Mieszkańcy — można ich dodać jako operatorów |
-
-Dane demo są liczone względem `current_date` w chwili wykonania migracji.
+| `dyrektor@demo.pl` | Dyrektor — panel placówki |
+| `operator@demo.pl` | Operator wejścia — aplikacja mobilna |
+| `anna@demo.pl` | Mieszkaniec — aplikacja mobilna |
 
 ## Ekrany
 
@@ -99,3 +97,11 @@ maks. 1/s), więc wymaga internetu.
 7. `POST /schools/{id}/members` przyjmuje `{ email }` istniejącego konta.
 8. Kolizja serii firmowej: `409 { code: "SERIES_CONFLICTS", message, conflicts: [{ startsAt, endsAt, reason }] }`.
 9. **Brak w ARCHITECTURE.md:** `GET /admin/stats` i `GET /schools/{id}/stats?from=&to=&bucket=day|month` — pulpit (sposób liczenia: `src/lib/usageStats.ts`).
+
+## Wygląd
+
+Motyw jest wspólny z aplikacją mobilną (`mobile/src/components/ui/theme.ts`, `mobile/design/README.md`):
+zielony MOSiR `#8dc63f` z ciemnym tekstem, zielony tekst `#4a7a1a`, szary `#636466`, czerwień `#ed1c24`
+tylko w akcentach. Zmienne są w `:root` w `src/index.css`. Ikony typów obiektów pochodzą z `mobile/design/icons`.
+Logo MOSiR Lublin (`src/assets/mosir-lublin*.svg`) i favicon pobrano z mosir.lublin.pl —
+przed publicznym wdrożeniem trzeba potwierdzić z MOSiR zgodę na użycie znaku.

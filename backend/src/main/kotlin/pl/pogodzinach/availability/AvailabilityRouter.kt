@@ -130,7 +130,7 @@ class AvailabilityRouter(
                     call.respond(HttpStatusCode.BadRequest, ApiError("INVALID_TIME_RANGE", "Parametr to musi być późniejszy niż from"))
                     return@put
                 }
-                availabilitySlotRepository.replaceInRange(facilityId, from, to, toCreate)
+                    availabilitySlotRepository.replaceForFacilityRange(facilityId, from, to, toCreate)
             } else {
                 availabilitySlotRepository.insertAll(toCreate)
             }

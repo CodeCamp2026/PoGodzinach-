@@ -49,10 +49,24 @@ import pl.pogodzinach.stats.StatsService
 import pl.pogodzinach.users.UserRepository
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import com.zaxxer.hikari.HikariDataSource
+import pl.pogodzinach.db.DemoAccountGuard
 
 fun main() {
-    embeddedServer(Netty, port = 8080, module = Application::module).start(wait = true)
+    if (System.getenv("DB_MIGRATE_ONLY").equals("true", ignoreCase = true)) {
+        (configureDatabase(databaseConfig()) as? HikariDataSource)?.close()
+        return
+    }
+    // PORT pozwala uruchomić drugi backend obok (np. testy), domyślnie 8080.
+    val port = System.getenv("PORT")?.toIntOrNull() ?: 8080
+    embeddedServer(Netty, port = port, module = Application::module).start(wait = true)
 }
+
+private fun databaseConfig() = DatabaseConfig(
+    url = System.getenv("DATABASE_URL") ?: "jdbc:postgresql://localhost:5433/pogodzinach",
+    username = System.getenv("DATABASE_USERNAME") ?: "pogodzinach",
+    password = System.getenv("DATABASE_PASSWORD") ?: "pogodzinach"
+)
 
 fun Application.module() {
     install(CORS) {
@@ -77,12 +91,8 @@ fun Application.module() {
     }
     installErrorHandler()
 
-    val dbConfig = DatabaseConfig(
-        url = System.getenv("DATABASE_URL") ?: "jdbc:postgresql://localhost:5432/pogodzinach",
-        username = System.getenv("DATABASE_USERNAME") ?: "pogodzinach",
-        password = System.getenv("DATABASE_PASSWORD") ?: "pogodzinach"
-    )
-    val dataSource = configureDatabase(dbConfig)
+    val dataSource = configureDatabase(databaseConfig())
+    DemoAccountGuard.check(dataSource)
 
     val userRepository = UserRepository(dataSource)
     val membershipRepository = SchoolMembershipRepository(dataSource)
@@ -163,7 +173,9 @@ fun Application.module() {
     val reservationSeriesRouter = ReservationSeriesRouter(
         ReservationSeriesService(dataSource),
         authService,
-        userRepository
+        userRepository,
+        facilityRepository,
+        membershipRepository
     )
 
     // N-001: statystyki wykorzystania (MOSiR i placówka)

@@ -50,7 +50,7 @@ export default function LocationMap({ value, onChange }: { value: Point | null; 
     }
     const lngLat: [number, number] = [value.longitude, value.latitude];
     if (!markerRef.current) {
-      const marker = new Marker({ color: '#1d5fd1', draggable: true }).setLngLat(lngLat).addTo(map);
+      const marker = new Marker({ color: '#8dc63f', draggable: true }).setLngLat(lngLat).addTo(map);
       marker.on('dragend', () => {
         const p = marker.getLngLat();
         onChangeRef.current({ latitude: roundCoordinate(p.lat), longitude: roundCoordinate(p.lng) });

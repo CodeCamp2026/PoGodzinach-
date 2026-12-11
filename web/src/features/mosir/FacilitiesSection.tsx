@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { errorMessage } from '../../api/client';
 import * as api from '../../api/endpoints';
+import { FacilityIconTile } from '../../components/FacilityIcon';
 import { ErrorBox } from '../../components/Layout';
 import { numberToField, parseOptionalNumber, validateCoordinates } from '../../lib/form';
 import { useLoad } from '../../lib/useLoad';
@@ -97,7 +98,12 @@ export function FacilitiesSection({ schoolId, startAdding = false }: { schoolId?
             {visible.map((f) => (
               <tr key={f.id} className={f.isActive ? '' : 'row-inactive'}>
                 <td>{f.name}</td>
-                <td>{FACILITY_TYPE_LABELS[f.type]}</td>
+                <td>
+                  <span className="type-cell">
+                    <FacilityIconTile type={f.type} size={32} />
+                    {FACILITY_TYPE_LABELS[f.type]}
+                  </span>
+                </td>
                 {!schoolId && <td>{schoolName(f.schoolId)}</td>}
                 <td>{f.capacity ?? '—'}</td>
                 <td>{f.isActive ? <span className="badge badge-ok">aktywny</span> : <span className="badge">nieaktywny</span>}</td>

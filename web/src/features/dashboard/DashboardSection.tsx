@@ -27,10 +27,11 @@ export interface QuickAction {
   onClick: () => void;
 }
 
+// Kolory z motywu aplikacji mobilnej (zielony MOSiR + iconArt); paleta sprawdzona walidatorem (CVD OK, podpisy i tabela obok).
 const TYPE_META: Record<ReservationType, { label: string; color: string }> = {
-  INDIVIDUAL: { label: 'Indywidualne', color: '#257de0' },
-  GROUP: { label: 'Grupowe', color: '#f47230' },
-  COMPANY: { label: 'Firmowe', color: '#00b894' },
+  INDIVIDUAL: { label: 'Indywidualne', color: '#8dc63f' },
+  GROUP: { label: 'Grupowe', color: '#4fb3e8' },
+  COMPANY: { label: 'Firmowe', color: '#f7941d' },
 };
 
 const numberFormat = new Intl.NumberFormat('pl-PL');

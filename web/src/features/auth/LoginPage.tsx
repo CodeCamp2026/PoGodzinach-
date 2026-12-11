@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router';
 import { errorMessage } from '../../api/client';
 import { homePathFor, useAuth } from '../../auth/AuthContext';
+import { BrandMark, MosirLogo } from '../../components/Brand';
 import { ErrorBox } from '../../components/Layout';
 
 const NO_PANEL_MESSAGE =
@@ -42,8 +43,11 @@ export function LoginPage() {
   return (
     <main className="auth-page">
       <form className="card auth-card" onSubmit={handleSubmit}>
-        <h1>Sport po dzwonku</h1>
-        <p className="muted">Panel MOSiR i szkół</p>
+        <div className="auth-brand">
+          <BrandMark size={64} />
+          <h1>Sport po dzwonku</h1>
+          <p className="muted">Panel MOSiR i szkół</p>
+        </div>
         <label>
           Email
           <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="username" />
@@ -60,6 +64,9 @@ export function LoginPage() {
           Dyrektor z tokenem od MOSiR? <Link to="/activate">Aktywuj konto</Link>
         </p>
       </form>
+      <footer className="auth-footer">
+        <MosirLogo height={34} />
+      </footer>
     </main>
   );
 }

@@ -3,7 +3,10 @@ package pl.pogodzinach.availability
 import java.sql.ResultSet
 import java.sql.Timestamp
 import java.time.Instant
+import java.time.OffsetDateTime
+import java.time.ZoneOffset
 import java.util.UUID
+import pl.pogodzinach.reservations.AvailabilityCoverage
 import javax.sql.DataSource
 
 class AvailabilitySlotRepository(private val dataSource: DataSource) {
@@ -70,28 +73,76 @@ class AvailabilitySlotRepository(private val dataSource: DataSource) {
         }
     }
 
-    /**
-     * Zastępuje wszystkie przedziały obiektu przecinające się z [from, to) podanymi slotami.
-     * Usunięcie i wstawienie wykonujemy w jednej transakcji.
-     */
-    fun replaceInRange(
+    /** Replaces a bounded range atomically, retaining slot portions outside it. */
+    fun replaceForFacilityRange(
         facilityId: UUID,
         from: Instant,
         to: Instant,
         slots: List<AvailabilitySlot>
     ): List<AvailabilitySlot> {
+        require(to.isAfter(from)) { "Zakres czasu musi być poprawny" }
+        require(slots.all { it.facilityId == facilityId && !it.startsAt.isBefore(from) && !it.endsAt.isAfter(to) }) {
+            "Przedziały muszą mieścić się w zapisywanym zakresie"
+        }
+        val ordered = slots.sortedBy { it.startsAt }
+        require(ordered.zipWithNext().none { (left, right) -> right.startsAt.isBefore(left.endsAt) }) {
+            "Przedziały nie mogą na siebie nachodzić"
+        }
+
         val conn = dataSource.connection
         try {
             conn.autoCommit = false
             try {
-                val ps = conn.prepareStatement(
+                val lockKey = facilityId.mostSignificantBits xor facilityId.leastSignificantBits
+                conn.prepareStatement("SELECT pg_advisory_xact_lock(?)").use { lock ->
+                    lock.setLong(1, lockKey)
+                    lock.execute()
+                }
+
+                val reservations = mutableListOf<Pair<Instant, Instant>>()
+                conn.prepareStatement(
+                    "SELECT starts_at, ends_at FROM reservations WHERE facility_id = ? AND status = 'CONFIRMED' AND starts_at < ? AND ends_at > ?"
+                ).use { ps ->
+                    ps.setObject(1, facilityId)
+                    ps.setObject(2, OffsetDateTime.ofInstant(to, ZoneOffset.UTC))
+                    ps.setObject(3, OffsetDateTime.ofInstant(from, ZoneOffset.UTC))
+                    ps.executeQuery().use { rs ->
+                        while (rs.next()) reservations += rs.getTimestamp("starts_at").toInstant() to rs.getTimestamp("ends_at").toInstant()
+                    }
+                }
+                val available = ordered.filter { it.status == AvailabilitySlot.AVAILABLE }.map { it.startsAt to it.endsAt }
+                for ((reservationStart, reservationEnd) in reservations) {
+                    val overlapStart = maxOf(from, reservationStart)
+                    val overlapEnd = minOf(to, reservationEnd)
+                    if (!AvailabilityCoverage.isFullyCovered(available, overlapStart, overlapEnd)) {
+                        throw IllegalStateException("Zmiana nie może usunąć dostępności potwierdzonej rezerwacji")
+                    }
+                }
+
+                val overlapping = mutableListOf<AvailabilitySlot>()
+                conn.prepareStatement(
+                    "SELECT $columns FROM availability_slots WHERE facility_id = ? AND starts_at < ? AND ends_at > ? FOR UPDATE"
+                ).use { ps ->
+                    ps.setObject(1, facilityId)
+                    ps.setObject(2, OffsetDateTime.ofInstant(to, ZoneOffset.UTC))
+                    ps.setObject(3, OffsetDateTime.ofInstant(from, ZoneOffset.UTC))
+                    ps.executeQuery().use { rs -> while (rs.next()) overlapping += mapRow(rs) }
+                }
+                conn.prepareStatement(
                     "DELETE FROM availability_slots WHERE facility_id = ? AND starts_at < ? AND ends_at > ?"
-                )
-                ps.setObject(1, facilityId)
-                ps.setTimestamp(2, Timestamp.from(to))
-                ps.setTimestamp(3, Timestamp.from(from))
-                ps.executeUpdate()
-                val created = slots.map { insertOn(conn, it) }
+                ).use { ps ->
+                    ps.setObject(1, facilityId)
+                    ps.setObject(2, OffsetDateTime.ofInstant(to, ZoneOffset.UTC))
+                    ps.setObject(3, OffsetDateTime.ofInstant(from, ZoneOffset.UTC))
+                    ps.executeUpdate()
+                }
+
+                val created = mutableListOf<AvailabilitySlot>()
+                for (old in overlapping) {
+                    if (old.startsAt.isBefore(from)) created += insertOn(conn, old.copy(id = null, endsAt = from, createdAt = null))
+                    if (old.endsAt.isAfter(to)) created += insertOn(conn, old.copy(id = null, startsAt = to, createdAt = null))
+                }
+                created += ordered.map { insertOn(conn, it) }
                 conn.commit()
                 return created
             } catch (e: Exception) {

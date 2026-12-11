@@ -1,6 +1,7 @@
 package pl.pogodzinach.auth
 
 import io.ktor.server.application.*
+import pl.pogodzinach.users.EmailAddress
 import io.ktor.server.request.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
@@ -26,8 +27,8 @@ class AuthRouter(
         route("/api/v1/auth") {
             post("/register") {
                 val req = call.receive<RegisterRequest>()
-                val email = req.email.trim().lowercase()
-                if (email.isBlank() || !email.contains("@")) {
+                val email = EmailAddress.normalize(req.email)
+                if (!EmailAddress.isValid(email)) {
                     call.respond(HttpStatusCode.BadRequest, ApiError("INVALID_EMAIL", "Nieprawidłowy adres email."))
                     return@post
                 }
@@ -54,7 +55,7 @@ class AuthRouter(
 
             post("/login") {
                 val credentials = call.receive<UserCredentials>()
-                val user = userRepository.findByEmail(credentials.email.trim().lowercase())
+                val user = userRepository.findByEmail(EmailAddress.normalize(credentials.email))
                 if (user == null || !authService.verifyPassword(credentials.password, user.passwordHash)) {
                     call.respond(HttpStatusCode.Unauthorized, ApiError("INVALID_CREDENTIALS", "Nieprawidłowy email lub hasło"))
                     return@post

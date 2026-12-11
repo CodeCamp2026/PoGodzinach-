@@ -1,13 +1,26 @@
 :root {
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   line-height: 1.5;
-  color: #1a1a1a;
-  background: #f6f7f9;
-  --primary: #1d5fd1;
-  --ok: #1f8a4c;
-  --danger: #c0392b;
-  --border: #d9dde3;
-  --muted: #5f6670;
+  color: #2e2f31;
+  background: #f4f4f4;
+  /* Motyw wspólny z aplikacją mobilną (mobile/src/components/ui/theme.ts) — kolory MOSiR Lublin. */
+  --text: #2e2f31;
+  --muted: #636466; /* szary MOSiR */
+  --surface: #f4f4f4;
+  --border: #e2e2e2;
+  --border-strong: #c9c9c9;
+  --primary: #8dc63f; /* zielony MOSiR — tło przycisków i wyróżnień; tekst na nim zawsze ciemny */
+  --primary-hover: #7ab22e;
+  --on-primary: #2e2f31;
+  --primary-ink: #4a7a1a; /* zielony tekst na białym */
+  --primary-soft: #eef6e2;
+  --primary-soft-strong: #dcedc4;
+  --accent-red: #ed1c24; /* tylko akcenty: pasek pod nagłówkiem */
+  --ok: #4a7a1a;
+  --danger: #c8161d;
+  --danger-soft: #fdecec;
+  --radius: 12px;
+  --radius-card: 16px;
 }
 
 * {
@@ -35,10 +48,11 @@ h3 {
 button {
   font: inherit;
   padding: 0.45rem 0.9rem;
-  border-radius: 6px;
+  border-radius: 10px;
+  font-weight: 600;
   border: 1px solid var(--primary);
   background: var(--primary);
-  color: #fff;
+  color: var(--on-primary);
   cursor: pointer;
 }
 
@@ -49,16 +63,18 @@ button:disabled {
 
 .btn-secondary {
   background: #fff;
-  color: var(--primary);
+  color: var(--text);
+  border-color: var(--border-strong);
 }
 
 /* Link wyglądający jak główny przycisk (MOSiR → panel szkoły). */
 .btn-nav {
   display: inline-block;
   padding: 0.45rem 0.9rem;
-  border-radius: 6px;
+  border-radius: 10px;
+  font-weight: 600;
   background: var(--primary);
-  color: #fff;
+  color: var(--on-primary);
   text-decoration: none;
 }
 
@@ -85,7 +101,7 @@ button:disabled {
 .btn-link {
   background: none;
   border: none;
-  color: var(--primary);
+  color: var(--primary-ink);
   padding: 0;
   text-decoration: underline;
 }
@@ -96,7 +112,7 @@ textarea {
   font: inherit;
   padding: 0.4rem 0.5rem;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: 10px;
   background: #fff;
 }
 
@@ -122,7 +138,9 @@ label.inline {
   gap: 1rem;
   padding: 0.75rem 1.5rem;
   background: #fff;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 3px solid;
+  /* Pasek pod nagłówkiem jak w aplikacji mobilnej: lewa połowa czerwona, prawa zielona. */
+  border-image: linear-gradient(90deg, var(--accent-red) 50%, var(--primary) 50%) 1;
 }
 
 .topbar-title {
@@ -149,7 +167,7 @@ label.inline {
 }
 
 .tab-active {
-  color: var(--primary);
+  color: var(--primary-ink);
   border-bottom-color: var(--primary);
 }
 
@@ -169,7 +187,7 @@ label.inline {
 .card {
   background: #fff;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-card);
   padding: 1.25rem;
   margin-bottom: 1.25rem;
 }
@@ -248,14 +266,14 @@ th {
 
 .error {
   color: var(--danger);
-  background: #fdecea;
+  background: var(--danger-soft);
   padding: 0.5rem 0.75rem;
   border-radius: 6px;
 }
 
 .success {
   color: var(--ok);
-  background: #e8f6ee;
+  background: var(--primary-soft);
   padding: 0.5rem 0.75rem;
   border-radius: 6px;
 }
@@ -284,7 +302,7 @@ th {
 }
 
 .badge-ok {
-  background: #e8f6ee;
+  background: var(--primary-soft);
   color: var(--ok);
 }
 
@@ -294,8 +312,8 @@ th {
 }
 
 .badge-info {
-  background: #e6efff;
-  color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary-ink);
 }
 
 /* --- logowanie --- */
@@ -351,7 +369,7 @@ th {
 
 .btn-icon {
   background: #fff;
-  color: var(--primary);
+  color: var(--primary-ink);
   border-color: var(--border);
   width: 2.2rem;
   padding: 0.45rem 0;
@@ -409,7 +427,7 @@ th {
 
 .cal-day-name strong {
   font-size: 1.2rem;
-  color: #1a1a1a;
+  color: var(--text);
   width: 2rem;
   height: 2rem;
   line-height: 2rem;
@@ -419,7 +437,7 @@ th {
 
 .cal-today strong {
   background: var(--primary);
-  color: #fff;
+  color: var(--on-primary);
 }
 
 .cal-day-name em {
@@ -459,17 +477,18 @@ th {
 }
 
 .cal-slot.slot-hour {
-  border-top: 1px solid #d9dde3;
+  border-top: 1px solid var(--border);
 }
 
+/* Kolory slotów jak w ekranie rezerwacji aplikacji mobilnej: wolny = jasnozielony, blokada = szara. */
 .cell-available {
-  background: #d9f2e3;
-  color: #14532d;
+  background: var(--primary-soft);
+  color: var(--primary-ink);
 }
 
 .cell-unavailable {
-  background: repeating-linear-gradient(135deg, #f8d7d3 0 6px, #f3c6c1 6px 12px);
-  color: #7f1d1d;
+  background: repeating-linear-gradient(135deg, #ededed 0 6px, #e2e2e2 6px 12px);
+  color: #3a3a3a;
 }
 
 .cell-unset {
@@ -477,7 +496,7 @@ th {
 }
 
 .cal-slot.cell-selected {
-  background: #cfe0ff;
+  background: var(--primary-soft-strong);
   box-shadow: inset 2px 0 0 var(--primary), inset -2px 0 0 var(--primary);
 }
 
@@ -490,7 +509,7 @@ th {
   left: 4px;
   right: 4px;
   background: var(--primary);
-  color: #fff;
+  color: var(--on-primary);
   border-radius: 6px;
   padding: 2px 6px;
   font-size: 0.72rem;
@@ -558,7 +577,7 @@ table.compact td {
 .sticky-actions {
   position: sticky;
   bottom: 0;
-  background: #f6f7f9;
+  background: var(--surface);
   padding: 0.75rem 0;
   margin-top: 1rem;
 }
@@ -579,7 +598,7 @@ table.compact td {
 }
 
 .row-error td {
-  background: #fdecea;
+  background: var(--danger-soft);
 }
 
 .plan-actions {
@@ -607,7 +626,7 @@ table.compact td {
   flex-direction: column;
   align-items: flex-start;
   background: #fff;
-  color: #1a1a1a;
+  color: var(--text);
   border-color: var(--border);
   padding: 0.5rem 0.9rem;
 }
@@ -619,7 +638,7 @@ table.compact td {
 .period.active {
   border-color: var(--primary);
   box-shadow: inset 0 0 0 1px var(--primary);
-  background: #eef4ff;
+  background: var(--primary-soft);
 }
 
 .period-custom {
@@ -696,7 +715,7 @@ table.compact td {
   background: transparent;
   border: 1px solid transparent;
   border-radius: 10px;
-  color: #1a1a1a;
+  color: var(--text);
   transition: background 0.15s, border-color 0.15s;
 }
 
@@ -706,13 +725,13 @@ table.compact td {
 
 .map-school-head:hover:not(:disabled),
 .map-facility:hover:not(:disabled) {
-  background: #eef3fc;
+  background: var(--primary-soft);
 }
 
 .map-school-head.is-selected,
 .map-facility.is-selected {
-  background: #e6efff;
-  border-color: #bcd2fb;
+  background: var(--primary-soft);
+  border-color: #c3df9a;
 }
 
 .map-school-head:disabled,
@@ -780,7 +799,7 @@ table.compact td {
   height: 1.6rem;
   border-radius: 50%;
   background: #fff;
-  border: 2px solid var(--pin-color);
+  border: 2px solid var(--primary);
   font-size: 0.8rem;
 }
 
@@ -846,7 +865,7 @@ table.compact td {
   backdrop-filter: blur(6px);
   border: 1px solid rgb(15 23 42 / 0.08);
   box-shadow: 0 2px 8px rgb(15 23 42 / 0.12);
-  color: #1a1a1a;
+  color: var(--text);
 }
 
 .map-chip {
@@ -866,7 +885,7 @@ table.compact td {
   height: 1.45rem;
   border-radius: 50%;
   background: #fff;
-  border: 2px solid var(--pin-color);
+  border: 2px solid var(--primary);
   font-size: 0.75rem;
 }
 
@@ -875,10 +894,20 @@ table.compact td {
   font-variant-numeric: tabular-nums;
 }
 
+/* Włączony filtr jak chip w aplikacji mobilnej: zielone tło, ciemny tekst. */
+.map-chip:not(.is-off) {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+}
+
+.map-chip:not(.is-off) .map-chip-count {
+  color: var(--on-primary);
+}
+
 .map-chip.is-off {
-  opacity: 0.55;
+  opacity: 0.6;
   filter: grayscale(1);
-  text-decoration: line-through;
 }
 
 .map-segmented {
@@ -898,7 +927,7 @@ table.compact td {
 
 .map-segmented button.is-active {
   background: var(--primary);
-  color: #fff;
+  color: var(--on-primary);
 }
 
 .map-fit {
@@ -934,7 +963,7 @@ table.compact td {
 
 .map-pin-shape span {
   transform: rotate(45deg);
-  color: #fff;
+  color: var(--on-primary);
   font-weight: 700;
   font-size: 0.85rem;
 }
@@ -946,7 +975,7 @@ table.compact td {
 
 .map-pin-school:hover .map-pin-shape,
 .map-pin-school.is-selected .map-pin-shape {
-  background: #0f3f96;
+  background: var(--primary-hover);
   transform: rotate(-45deg) scale(1.12);
 }
 
@@ -956,7 +985,7 @@ table.compact td {
   padding: 0;
   border-radius: 50%;
   background: #fff;
-  border: 3px solid var(--pin-color);
+  border: 3px solid var(--primary);
   box-shadow: 0 2px 6px rgb(15 23 42 / 0.3);
   font-size: 0.85rem;
   line-height: 1;
@@ -969,7 +998,7 @@ table.compact td {
 .map-pin-facility.is-selected {
   width: 36px;
   height: 36px;
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--pin-color) 30%, transparent), 0 2px 8px rgb(15 23 42 / 0.35);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 30%, transparent), 0 2px 8px rgb(15 23 42 / 0.35);
   z-index: 3;
 }
 
@@ -1005,7 +1034,7 @@ table.compact td {
   font-weight: 700;
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  color: var(--primary);
+  color: var(--primary-ink);
 }
 
 .popup-tags {
@@ -1021,8 +1050,8 @@ table.compact td {
   font-size: 0.78rem;
   padding: 0.1rem 0.5rem;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--pin-color) 12%, #fff);
-  border: 1px solid color-mix(in srgb, var(--pin-color) 35%, #fff);
+  background: color-mix(in srgb, var(--primary) 12%, #fff);
+  border: 1px solid color-mix(in srgb, var(--primary) 35%, #fff);
 }
 
 .popup-facts {
@@ -1098,7 +1127,7 @@ table.compact td {
 
 .segmented button.is-active {
   background: var(--primary);
-  color: #fff;
+  color: var(--on-primary);
 }
 
 .dash-header {
@@ -1228,7 +1257,7 @@ table.compact td {
 .meter {
   height: 8px;
   border-radius: 999px;
-  background: #e3ecfb;
+  background: var(--primary-soft);
   overflow: hidden;
 }
 
@@ -1298,7 +1327,7 @@ table.compact td {
 
 .chart-slot.is-hovered,
 .chart-slot:focus-visible {
-  background: rgb(29 95 209 / 0.07);
+  background: rgb(141 198 63 / 0.14);
 }
 
 .chart-bar {
@@ -1309,7 +1338,7 @@ table.compact td {
 }
 
 .chart-slot.is-hovered .chart-bar {
-  background: #0f3f96;
+  background: var(--primary-hover);
 }
 
 .chart-x {
@@ -1323,7 +1352,7 @@ table.compact td {
 }
 
 .chart-x .is-today {
-  color: var(--primary);
+  color: var(--primary-ink);
   font-weight: 700;
 }
 
@@ -1365,7 +1394,7 @@ table.compact td {
 
 .chart-table summary {
   cursor: pointer;
-  color: var(--primary);
+  color: var(--primary-ink);
 }
 
 .chart-table table {
@@ -1431,7 +1460,7 @@ td.num {
   min-width: 0;
   padding: 0 0.5rem;
   border-radius: 4px;
-  color: #fff;
+  color: var(--text);
   font-size: 0.8rem;
   font-weight: 600;
   white-space: nowrap;
@@ -1490,19 +1519,19 @@ td.num {
 }
 
 .attention-info {
-  background: #eef4ff;
-  color: #1c3d7a;
+  background: var(--primary-soft);
+  color: var(--primary-ink);
 }
 
 .attention-ok {
-  background: #e8f6ee;
+  background: var(--primary-soft);
   color: var(--ok);
 }
 
 /* Ściąga dla roli. */
 .guide-card {
-  border-color: #c9dafa;
-  background: linear-gradient(180deg, #f5f8ff 0%, #fff 60%);
+  border-color: var(--primary-soft-strong);
+  background: linear-gradient(180deg, var(--primary-soft) 0%, #fff 60%);
 }
 
 .guide-list {
@@ -1590,7 +1619,7 @@ td.num {
   font-weight: 700;
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  color: var(--primary);
+  color: var(--primary-ink);
 }
 
 .slot-editor-close {
@@ -1637,7 +1666,7 @@ td.num {
   padding: 0.55rem 0.6rem;
   text-align: left;
   background: #fff;
-  color: #1a1a1a;
+  color: var(--text);
   border: 1px solid var(--border);
   border-radius: 10px;
 }
@@ -1664,7 +1693,7 @@ td.num {
 .status-option.is-active {
   border-color: var(--primary);
   box-shadow: inset 0 0 0 1px var(--primary);
-  background: #f4f8ff;
+  background: var(--primary-soft);
 }
 
 .day-chips {
@@ -1686,7 +1715,7 @@ td.num {
 .day-chip.is-active {
   background: var(--primary);
   border-color: var(--primary);
-  color: #fff;
+  color: var(--on-primary);
 }
 
 .slot-editor-warn,
@@ -1704,7 +1733,7 @@ td.num {
 }
 
 .slot-editor-error {
-  background: #fdecea;
+  background: var(--danger-soft);
   color: var(--danger);
 }
 
@@ -1749,7 +1778,7 @@ td.num {
 .geocode-results button {
   text-align: left;
   background: #fff;
-  color: #1a1a1a;
+  color: var(--text);
   border: 1px solid var(--border);
   font-size: 0.88rem;
   line-height: 1.35;
@@ -1757,7 +1786,7 @@ td.num {
 
 .geocode-results button:hover {
   border-color: var(--primary);
-  background: #f4f8ff;
+  background: var(--primary-soft);
 }
 
 .location-map {
@@ -1782,4 +1811,169 @@ td.num {
 
 .location-attribution {
   font-size: 0.75rem;
+}
+
+/* --- marka: logo MOSiR, znak aplikacji, nagłówek (wspólne z aplikacją mobilną) --- */
+
+.brand-mark {
+  position: relative;
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  background: var(--primary);
+  color: var(--text);
+}
+
+.brand-mark i {
+  position: absolute;
+  top: -8%;
+  right: -8%;
+  border-radius: 50%;
+  background: var(--accent-red);
+  border: solid #fff;
+}
+
+.mosir-logo {
+  display: block;
+  flex: none;
+}
+
+.topbar-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.topbar-brand strong {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: var(--muted);
+  letter-spacing: -0.01em;
+}
+
+.topbar-title {
+  padding-left: 1rem;
+  border-left: 1px solid var(--border);
+}
+
+.topbar-user {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding-left: 1rem;
+  border-left: 1px solid var(--border);
+  line-height: 1.2;
+}
+
+.topbar-user-name {
+  display: flex;
+  flex-direction: column;
+}
+
+.topbar-user strong {
+  font-size: 0.9rem;
+}
+
+.topbar-user small {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.account-badge {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-weight: 700;
+  font-size: 0.85rem;
+  color: var(--text);
+}
+
+@media (max-width: 860px) {
+  .topbar {
+    flex-wrap: wrap;
+  }
+
+  .topbar .mosir-logo,
+  .topbar-user-name {
+    display: none;
+  }
+}
+
+.auth-page {
+  grid-template-rows: 1fr auto;
+}
+
+.auth-brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.35rem;
+  margin-bottom: 0.5rem;
+}
+
+.auth-brand .brand-mark {
+  margin-bottom: 0.5rem;
+}
+
+.auth-brand h1 {
+  margin: 0;
+  font-size: 1.75rem;
+  font-weight: 800;
+  color: var(--muted);
+}
+
+.auth-brand p {
+  margin: 0;
+}
+
+.auth-footer {
+  padding: 1rem 0 0.5rem;
+}
+
+/* --- ikony typów obiektów (jak w aplikacji mobilnej) --- */
+
+.facility-icon {
+  display: inline-block;
+  flex: none;
+  vertical-align: middle;
+}
+
+.facility-tile {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  border-radius: var(--radius);
+  background: var(--primary-soft);
+}
+
+.map-chip-icon {
+  border: none;
+}
+
+.map-pin-facility img {
+  width: 70%;
+  height: 70%;
+  pointer-events: none;
+}
+
+.popup-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: var(--primary-ink);
+}
+
+a {
+  color: var(--primary-ink);
+}
+
+.type-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
 }

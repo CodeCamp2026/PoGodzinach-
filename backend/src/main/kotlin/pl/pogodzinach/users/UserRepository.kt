@@ -8,7 +8,7 @@ class UserRepository(private val dataSource: javax.sql.DataSource) {
     fun findByEmail(email: String): User? {
         val conn = dataSource.connection
         try {
-            val ps = conn.prepareStatement("SELECT id, email, password_hash, first_name, last_name, system_role, created_at, updated_at FROM users WHERE email = ?")
+            val ps = conn.prepareStatement("SELECT id, email, password_hash, first_name, last_name, system_role, created_at, updated_at FROM users WHERE lower(email) = lower(?) ORDER BY created_at LIMIT 1")
             ps.setString(1, email)
             val rs = ps.executeQuery()
             return if (rs.next()) mapRow(rs) else null

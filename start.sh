@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Uruchamia całe środowisko developerskie: PostgreSQL, Swagger UI, backend oraz web/mobile (jeśli są zainicjalizowane).
-# Użycie: ./start.sh [--docker|--gradle]
+# Użycie: ./start.sh [--docker|--gradle] [--expo-go]
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -11,6 +11,10 @@ DB_USER="${POSTGRES_USER:-pogodzinach}"
 DB_NAME="${POSTGRES_DB:-pogodzinach}"
 BACKEND_URL="http://localhost:8080"
 BACKEND_MODE="gradle"
+MOBILE_SCRIPT="start"
+# Skrypt jest wyłącznie developerski: lokalnie wgrywamy też konta demo (hasło demo1234).
+# Compose bez tej zmiennej ich nie tworzy. Wyłączenie: SEED_DEMO_ACCOUNTS=false ./start.sh
+export SEED_DEMO_ACCOUNTS="${SEED_DEMO_ACCOUNTS:-true}"
 CHILD_PIDS=()
 
 log() { printf '\033[1;34m[start]\033[0m %s\n' "$*"; }
@@ -24,6 +28,7 @@ Uruchamia całe środowisko developerskie.
 Opcje:
   --gradle   backend przez Gradle (domyślnie, wymaga Javy 21+)
   --docker   backend w kontenerze (docker compose)
+  --expo-go  mobile w Expo Go (npm run go); domyślnie dev build (npm start)
   -h, --help pokazuje tę pomoc
 
 Bez opcji: jeśli Java jest dostępna, backend startuje przez Gradle,
@@ -38,6 +43,7 @@ for arg in "$@"; do
   case "$arg" in
     --docker) BACKEND_MODE="docker" ;;
     --gradle) BACKEND_MODE="gradle" ;;
+    --expo-go) MOBILE_SCRIPT="go" ;;
     -h|--help) usage; exit 0 ;;
     *) warn "Nieznana opcja: $arg"; usage; exit 1 ;;
   esac
@@ -82,6 +88,11 @@ if [[ "$db_ready" -ne 1 ]]; then
   fail "PostgreSQL nie wystartował w 60 s. Sprawdź: docker compose logs $DB_SERVICE"
 fi
 
+if [[ "$BACKEND_MODE" == "gradle" ]]; then
+  log "Wykonuję migracje i idempotentny seed Lublina przed backendem (konta demo: $SEED_DEMO_ACCOUNTS)..."
+  docker compose run --rm seed-lublin
+fi
+
 # --- Swagger UI ---
 log "Uruchamiam Swagger UI (docker compose)..."
 if ! docker compose up -d swagger-ui; then
@@ -96,7 +107,7 @@ fi
 start_node_app() {
   local dir="$1"
   local name="$2"
-  local script="start"
+  local script="${3:-start}"
 
   if [[ ! -f "$dir/package.json" ]]; then
     log "Pomijam $name — brak $dir/package.json (projekt jeszcze nie zainicjalizowany)."
@@ -120,13 +131,13 @@ start_node_app() {
 }
 
 start_node_app "web" "panel web"
-start_node_app "mobile" "aplikacja mobilna"
+start_node_app "mobile" "aplikacja mobilna" "$MOBILE_SCRIPT"
 
 # --- Backend ---
 log "Backend: $BACKEND_URL (tryb: $BACKEND_MODE)"
 log "Health check: $BACKEND_URL/health"
 log "Swagger UI: http://localhost:8083"
-log "PostgreSQL: localhost:5432 (baza: $DB_NAME, użytkownik: $DB_USER)"
+log "PostgreSQL: localhost:5433 (baza: $DB_NAME, użytkownik: $DB_USER)"
 
 if [[ "$BACKEND_MODE" == "docker" ]]; then
   # Zatrzymaj ewentualny stary kontener backendu, żeby nie kolidował z portem 8080.

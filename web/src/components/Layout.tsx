@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { ROLE_LABELS, useAuth } from '../auth/AuthContext';
+import { AccountBadge, BrandMark, MosirLogo } from './Brand';
 
 export function Layout({ title, children }: { title: string; children: ReactNode }) {
   const { user, logout } = useAuth();
@@ -14,12 +15,22 @@ export function Layout({ title, children }: { title: string; children: ReactNode
   return (
     <>
       <header className="topbar">
-        <strong>Sport po dzwonku</strong>
+        <span className="topbar-brand">
+          <BrandMark size={34} />
+          <strong>Sport po dzwonku</strong>
+        </span>
         <span className="topbar-title">{title}</span>
         <span className="spacer" />
+        <MosirLogo height={30} />
         {user && (
-          <span className="muted">
-            {user.firstName} {user.lastName} · {ROLE_LABELS[user.role]}
+          <span className="topbar-user">
+            <AccountBadge firstName={user.firstName} lastName={user.lastName} />
+            <span className="topbar-user-name">
+              <strong>
+                {user.firstName} {user.lastName}
+              </strong>
+              <small>{ROLE_LABELS[user.role]}</small>
+            </span>
           </span>
         )}
         <button type="button" className="btn-secondary" onClick={handleLogout}>
