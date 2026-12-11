@@ -32,7 +32,36 @@ W `.env` ustaw adres backendu widoczny z telefonu (IP laptopa w tej samej sieci 
 EXPO_PUBLIC_API_URL=http://192.168.1.23:8080
 ```
 
-## Skrót
+## Dwa telefony Android z mapą — jedna komenda
+
+Wymaga: Node.js 20+, backendu na laptopie (`./start.sh` albo `docker compose up -d`), Android Studio
+(Android SDK: Platform 37, Build-Tools 37, NDK 27.1, CMake 3.22 — SDK Manager) i dwóch telefonów
+z włączonym debugowaniem USB (kabel) albo bezprzewodowym (`adb pair` + `adb connect`).
+
+```bash
+scripts/start-two-androids.sh          # macOS / Linux
+scripts\start-two-androids.cmd         # Windows
+```
+
+Skrypt (`scripts/two-androids.mjs`) za każdym razem:
+1. bierze dwa różne, autoryzowane telefony (ten sam telefon po USB i Wi-Fi liczy raz),
+2. sprawdza backend `http://127.0.0.1:8080/health`,
+3. buduje dev build z MapLibre, jeśli go brak (`mobile/android`, `assembleDebug` dla ABI telefonów; pierwszy raz 5–20 min),
+4. instaluje ten sam APK na obu telefonach,
+5. ustawia `adb reverse` dla Metro i backendu — aplikacja łączy się z `http://localhost:8080`,
+   więc **nie trzeba IP laptopa ani reguł zapory**, a stare IP z `mobile/.env` jest ignorowane,
+6. odmawia startu, gdy port Metro (8082) zajmuje stare Expo — zamknij je Ctrl+C,
+7. startuje świeże Metro (`--clear`) i otwiera aplikację na obu telefonach.
+
+Opcje: `--rebuild` (nowy APK po zmianie bibliotek natywnych/`app.json`), `--one` (jeden telefon),
+`--port 8083`, `--backend-port 8080`, `--go` (Expo Go — awaryjnie, **bez mapy i NFC**).
+
+Błąd „No development build (pl.pogodzinach.mobile) for this project is installed” znaczy, że na telefonie
+nie ma dev builda, a Metro wystartowało w trybie `--dev-client` (np. `npm start` + klawisz `a`).
+Skrypt powyżej instaluje dev build przed otwarciem. Jeśli na telefonie był build z EAS (inny podpis),
+skrypt go odinstaluje i zainstaluje lokalny.
+
+## Skrót (EAS, bez Android Studio)
 
 ```bash
 npx eas-cli@latest build --profile development --platform android   # raz: APK z dev clientem
